@@ -5,6 +5,7 @@ import type {
   Location,
   LogisticsReport,
   MoonDay,
+  ShadowDay,
   NoiseLevel,
   PlaceKind,
   SceneLight,
@@ -133,6 +134,7 @@ function Report({ report }: { report: LogisticsReport }) {
         </ul>
       )}
       <Light solar={report.solar} />
+      {report.shadow && <Shade shadow={report.shadow} />}
       <Weather weather={report.weather} />
       <Surroundings environment={report.environment} />
       <UnitBaseSites unitBase={report.unitBase} />
@@ -174,6 +176,78 @@ function SectionMessage({ status, message }: { status: SectionStatus; message: s
 }
 
 const windows = (list: SolarDay['goldenHours'], day: string) => (list.length === 0 ? '—' : list.map((w) => timeWindow(w, day)).join(', '))
+
+const formatMinutes = (minutes: number) => (minutes === 0 ? 'None' : formatDaylight(minutes))
+
+/**
+ * Whether the sun actually reaches the venue, once the buildings around it are taken into account. A scout
+ * stands in the street to find this out; here it comes from the map.
+ */
+function Shade({ shadow }: { shadow: NonNullable<LogisticsReport['shadow']> }) {
+  if (shadow.status !== 'OK') {
+    return (
+      <Panel title="Sun on the spot">
+        <p className="text-sm text-muted">{shadow.message ?? 'Not available right now; refresh later.'}</p>
+      </Panel>
+    )
+  }
+  return (
+    <Panel title="Sun on the spot">
+      <p className="text-sm text-muted">
+        Whether the buildings around the venue stand between it and the sun, from {shadow.buildingsUsed}{' '}
+        {shadow.buildingsUsed === 1 ? 'building' : 'buildings'} within {shadow.radiusMeters} m that say how tall they are.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs tracking-wide text-subtle uppercase">
+            <tr>
+              <th scope="col" className="py-2 pr-4 font-medium">Day</th>
+              <th scope="col" className="py-2 pr-4 font-medium">Sun on the spot</th>
+              <th scope="col" className="py-2 pr-4 font-medium">In shade</th>
+              <th scope="col" className="py-2 font-medium">What blocks it</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line-soft">
+            {shadow.days.map((day: ShadowDay) => (
+              <tr key={day.date}>
+                <th scope="row" className="py-2 pr-4 font-medium whitespace-nowrap">{formatDate(day.date)}</th>
+                <td className="py-2 pr-4">
+                  <span className="block whitespace-nowrap">{formatMinutes(day.sunMinutes)}</span>
+                  <span className="block text-xs text-graphite">{windows(day.sunOnTheSpot, day.date)}</span>
+                </td>
+                <td className="py-2 pr-4">
+                  <span className="block whitespace-nowrap">{formatMinutes(day.shadeMinutes)}</span>
+                  <span className="block text-xs text-graphite">{windows(day.inShade, day.date)}</span>
+                </td>
+                <td className="py-2 text-xs text-graphite">
+                  {day.blockers.length === 0
+                    ? '—'
+                    : day.blockers.slice(0, 3).map((blocker) => (
+                        <span key={blocker.name} className="block">
+                          {blocker.name}, {blocker.heightMeters} m{blocker.heightEstimated ? ' (from its floors)' : ''},{' '}
+                          {blocker.distanceMeters} m away · {formatDaylight(blocker.minutes)}
+                        </span>
+                      ))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {shadow.days[0]?.atMoments.length ? (
+        <ul className="space-y-1 text-sm" aria-label="During the scene">
+          {shadow.days[0].atMoments.map((moment) => (
+            <li key={moment.at} className={moment.inShade ? 'text-cue-ink' : undefined}>{moment.text}</li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="text-xs text-muted">
+        Building outlines and heights from OpenStreetMap, where a height is often missing or estimated from the
+        number of floors. The ground is taken as level, and trees and scaffolding are not on the map.
+      </p>
+    </Panel>
+  )
+}
 
 /**
  * The moon on each shoot day. Only shown for a scene shot in the dark, where it is the light the crew has
