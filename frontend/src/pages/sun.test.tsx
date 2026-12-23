@@ -99,3 +99,35 @@ describe('the sun during the scene', () => {
     expect(await screen.findByRole('button', { name: 'Get light and weather' })).toBeInTheDocument()
   })
 })
+
+describe('the moon on a night shoot', () => {
+  it('shows the phase, the rise and set and when its light is actually up', async () => {
+    venueServer()
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    expect(await screen.findByRole('columnheader', { name: 'Moonlight after dark' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Waning gibbous, 92% lit' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '19:26' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '00:00–06:22, 19:26–24:00' })).toBeInTheDocument()
+  })
+
+  it('is left out of a daylight scene, and of a report made before it existed', async () => {
+    const report = logisticsReport()
+    fakeServer({
+      'GET /api/auth/me': () => json(ada),
+      'GET /api/locations/l1': () => json(location({ logistics: { ...report, solar: { ...report.solar, moonDays: [] } } })),
+      'GET /api/locations/l1/director-responses?page=0&size=100': () => json(pageOf([], { size: 100 })),
+      'GET /api/locations/l1/photos?page=0&size=30': () => json(pageOf([], { size: 30 })),
+      'GET /api/locations/l1/availability?page=0&size=100': () => json(pageOf([], { size: 100 })),
+      'GET /api/scenes/s1': () => json(scene()),
+      'GET /api/projects/p1': () => json(project()),
+      'GET /api/locations/l1/videos': () => json(locationVideos({ videos: [] })),
+    })
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    expect(await screen.findByRole('columnheader', { name: 'Sunrise' })).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Moonlight after dark' })).not.toBeInTheDocument()
+  })
+})
