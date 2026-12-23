@@ -16,6 +16,10 @@ import com.cinescout.logistics.LogisticsReport.WeatherDay;
 import com.cinescout.logistics.geocoding.Geocoder;
 import com.cinescout.logistics.places.PlacesClient;
 import com.cinescout.logistics.solar.SceneLight;
+import com.cinescout.logistics.shadow.Building;
+import com.cinescout.logistics.shadow.BuildingsClient;
+import com.cinescout.logistics.shadow.ShadowDay;
+import com.cinescout.logistics.shadow.ShadowStudy;
 import com.cinescout.logistics.solar.MoonCalculator;
 import com.cinescout.logistics.solar.MoonDay;
 import com.cinescout.logistics.solar.SolarCalculator;
@@ -75,9 +79,11 @@ public class LogisticsService {
 
     private final WeatherClient weather;
     private final PlacesClient places;
+    private final BuildingsClient buildings;
     private final Geocoder geocoder;
     private final Guard weatherGuard;
     private final Guard placesGuard;
+    private final Guard buildingsGuard;
     private final Guard geocodingGuard;
     private final LocationRepository locations;
     private final ProjectAccess access;
@@ -86,11 +92,12 @@ public class LogisticsService {
     private final LogisticsProperties props;
     private final Clock clock;
 
-    public LogisticsService(WeatherClient weather, PlacesClient places, Geocoder geocoder, GuardFactory guards,
-                            LocationRepository locations, ProjectAccess access, BlockingTransactions db, ObjectMapper mapper,
-                            LogisticsProperties props, Clock clock) {
+    public LogisticsService(WeatherClient weather, PlacesClient places, BuildingsClient buildings, Geocoder geocoder,
+                            GuardFactory guards, LocationRepository locations, ProjectAccess access, BlockingTransactions db,
+                            ObjectMapper mapper, LogisticsProperties props, Clock clock) {
         this.weather = weather;
         this.places = places;
+        this.buildings = buildings;
         this.geocoder = geocoder;
         this.weatherGuard = guard(guards, "weather", true);
         // The public Overpass server answers a busy spell with 504s and timeouts that take half a minute each;
@@ -98,6 +105,9 @@ public class LogisticsService {
         // unavailable and the user can refresh later. (A query the server turns away at once is tried a second
         // time by the client itself, which costs seconds, not minutes.)
         this.placesGuard = guard(guards, "places", false);
+        // The buildings query is the same server as places, and is treated the same way: one try, and the
+        // section says so if it fails. A venue without it still gets every other section.
+        this.buildingsGuard = guard(guards, "buildings", false);
         this.geocodingGuard = guard(guards, "geocoding", true);
         this.locations = locations;
         this.access = access;
@@ -233,13 +243,24 @@ public class LogisticsService {
                             UnitBaseFinder.unavailable(message, unitBaseRadius)));
                 });
 
-        return Mono.zip(forecast, history, surroundings)
+        Mono<Shaded> shaded = buildingsGuard.call(() -> buildings.around(located.point()))
+                .map(found -> new Shaded(found, null))
+                .onErrorResume(LogisticsException.class, e -> {
+                    log.warn("Buildings lookup failed ({}): {}", e.kind(), e.getMessage());
+                    return Mono.just(new Shaded(List.of(), "The map service could not be reached; try again later"));
+                });
+
+        return Mono.zip(forecast, history, surroundings, shaded)
                 .map(results -> assemble(located, window, plan, light, results.getT1(), results.getT2(),
-                        results.getT3().environment(), results.getT3().unitBase()));
+                        results.getT3().environment(), results.getT3().unitBase(), results.getT4()));
     }
 
     /** What the one map lookup around the venue gives: its environment and its unit base. */
     private record Surroundings(Environment environment, LogisticsReport.UnitBase unitBase) {
+    }
+
+    /** The buildings near the venue, or why they are missing. */
+    private record Shaded(List<Building> buildings, String message) {
     }
 
     static ShootWindow window(LocalDate start, LocalDate end, LocalDate today, int maxDays) {
@@ -269,7 +290,8 @@ public class LogisticsService {
     }
 
     private LogisticsReport assemble(Located located, ShootWindow window, WeatherPlan plan, SceneLight light,
-                                     Fetch forecast, Fetch history, Environment environment, LogisticsReport.UnitBase unitBase) {
+                                     Fetch forecast, Fetch history, Environment environment, LogisticsReport.UnitBase unitBase,
+                                     Shaded shaded) {
         Brief brief = located.brief();
         List<String> notes = new ArrayList<>();
         Set<String> attribution = new LinkedHashSet<>();
@@ -325,10 +347,22 @@ public class LogisticsService {
                         .mapToObj(i -> MoonCalculator.day(plan.entries().get(i).date(), located.point(), localZone, solarDays.get(i)))
                         .toList();
 
+        List<ShadowDay> shadowDays = shaded.message() != null ? List.of()
+                : java.util.stream.IntStream.range(0, solarDays.size())
+                        .mapToObj(i -> ShadowStudy.day(plan.entries().get(i).date(), located.point(), localZone,
+                                solarDays.get(i), shaded.buildings()))
+                        .toList();
+        LogisticsReport.Shadow shadow = new LogisticsReport.Shadow(
+                shaded.message() == null ? SectionStatus.OK : SectionStatus.UNAVAILABLE, shaded.message(),
+                buildings.radiusMeters(), shaded.buildings().size(), shadowDays);
+        if (shaded.message() == null && !buildings.attribution().isBlank()) {
+            attribution.add(buildings.attribution());
+        }
+
         return new LogisticsReport(LogisticsReport.VERSION, clock.instant(),
                 new Position(degrees(located.point().latitude()), degrees(located.point().longitude()), located.geocoded()),
                 zone.getId(), window,
-                new Solar(brief.timeOfDay(), light, solarDays, moonDays),
+                new Solar(brief.timeOfDay(), light, solarDays, moonDays), shadow,
                 weatherSection, environment, unitBase, List.copyOf(notes), List.copyOf(attribution));
     }
 

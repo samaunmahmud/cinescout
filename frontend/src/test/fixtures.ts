@@ -181,6 +181,39 @@ export function logisticsReport(overrides: Partial<LogisticsReport> = {}): Logis
         },
       ],
     },
+    shadow: {
+      status: 'OK',
+      message: null,
+      radiusMeters: 200,
+      buildingsUsed: 12,
+      days: [
+        {
+          date: '2026-09-28',
+          sunOnTheSpot: [{ start: '2026-09-28T11:05:00-04:00', end: '2026-09-28T15:40:00-04:00' }],
+          inShade: [
+            { start: '2026-09-28T06:33:00-04:00', end: '2026-09-28T11:05:00-04:00' },
+            { start: '2026-09-28T15:40:00-04:00', end: '2026-09-28T18:07:00-04:00' },
+          ],
+          sunMinutes: 275,
+          shadeMinutes: 419,
+          atMoments: [
+            {
+              at: '2026-09-28T07:00:00-04:00',
+              sunUp: true,
+              inShade: true,
+              blockedBy: '75 Ninth Avenue',
+              text: 'In the shadow of 75 Ninth Avenue at 07:00 (28.0 m, 34 m away)',
+            },
+            { at: '2026-09-28T13:00:00-04:00', sunUp: true, inShade: false, blockedBy: null, text: 'Sun on the spot at 13:00, from S' },
+          ],
+          blockers: [
+            { name: '75 Ninth Avenue', heightMeters: 28, heightEstimated: false, distanceMeters: 34, minutes: 272 },
+            { name: 'an unnamed building', heightMeters: 12, heightEstimated: true, distanceMeters: 61, minutes: 147 },
+          ],
+          summary: '4h 35m of sun on the spot and 6h 59m in the shade of a building, mostly 75 Ninth Avenue.',
+        },
+      ],
+    },
     weather: {
       status: 'OK',
       message: null,

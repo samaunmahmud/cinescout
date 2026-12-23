@@ -756,6 +756,39 @@ export interface SolarDay {
   sunPath?: SunPosition[] | null
 }
 
+/** Whether the sun actually reaches the venue on one shoot day, once the buildings are taken into account. */
+export interface ShadowDay {
+  date: string
+  sunOnTheSpot: TimeWindow[]
+  inShade: TimeWindow[]
+  sunMinutes: number
+  shadeMinutes: number
+  atMoments: SpotCheck[]
+  blockers: ShadowBlocker[]
+  /** The day in one line. */
+  summary: string
+}
+
+/** What the spot has at one moment of the scene's own time. */
+export interface SpotCheck {
+  at: string
+  sunUp: boolean
+  inShade: boolean
+  /** The building in the way, or null when the sun reaches the spot. */
+  blockedBy: string | null
+  text: string
+}
+
+/** A building that takes light off the spot. */
+export interface ShadowBlocker {
+  name: string
+  heightMeters: number
+  /** True when the height was worked out from the number of floors, not a measured tag. */
+  heightEstimated: boolean
+  distanceMeters: number
+  minutes: number
+}
+
 /** The moon on one shoot day, for a scene shot in the dark. */
 export interface MoonDay {
   date: string
@@ -867,6 +900,14 @@ export interface LogisticsReport {
     /** The moon on each shoot day; empty for a daylight scene and missing in older reports. */
     moonDays?: MoonDay[] | null
   }
+  /** Whether the buildings around the venue shade it; missing in reports made before it was added. */
+  shadow?: {
+    status: SectionStatus
+    message: string | null
+    radiusMeters: number
+    buildingsUsed: number
+    days: ShadowDay[]
+  } | null
   weather: { status: SectionStatus; message: string | null; days: WeatherDay[] }
   environment: {
     status: SectionStatus
