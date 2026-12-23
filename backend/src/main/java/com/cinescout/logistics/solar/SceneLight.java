@@ -28,6 +28,11 @@ public enum SceneLight {
         this.period = period;
     }
 
+    /** Whether the scene is shot with the sun low or down, so the moon can be part of its light. */
+    public boolean shotInTheDark() {
+        return maxElevation <= 6;
+    }
+
     double minElevation() { return minElevation; }
     double maxElevation() { return maxElevation; }
     Period period() { return period; }

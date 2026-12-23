@@ -163,6 +163,23 @@ export function logisticsReport(overrides: Partial<LogisticsReport> = {}): Logis
           ],
         },
       ],
+      moonDays: [
+        {
+          date: '2026-09-28',
+          moonrise: '2026-09-28T19:26:00-04:00',
+          moonset: '2026-09-28T09:01:00-04:00',
+          illuminationPercent: 92,
+          phase: 'Waning gibbous',
+          moonlitDarkness: [
+            { start: '2026-09-28T00:00:00-04:00', end: '2026-09-28T06:22:00-04:00' },
+            { start: '2026-09-28T19:26:00-04:00', end: '2026-09-29T00:00:00-04:00' },
+          ],
+          moonPath: [
+            { at: '2026-09-28T22:00:00-04:00', azimuth: 89.2, altitude: 27.7, compass: 'E', text: 'Moon from E (89°), 28° high at 22:00' },
+          ],
+          summary: 'Waning gibbous, 92% lit: moonlight after dark 00:00 to 06:22 and 19:26 to 00:00.',
+        },
+      ],
     },
     weather: {
       status: 'OK',

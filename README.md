@@ -74,8 +74,8 @@
    dropped, the venues they name are looked up one by one, and duplicates are merged.
 4. **Score them.** The model judges the kind of place and each stated requirement. The score itself is worked out in
    code, so it is consistent and explainable.
-5. **Check the day.** For each venue: golden and blue hour, the sun's direction, the weather, noise risk, the nearest
-   services, a place for the unit base, and the drive between venues on the same day.
+5. **Check the day.** For each venue: golden and blue hour, the sun's direction, moonlight for a night shoot, the
+   weather, noise risk, the nearest services, a place for the unit base, and the drive between venues on the same day.
 6. **Lock it in.** Shortlist, compare side by side, record holds, draft the outreach email, track replies, and print
    a call sheet the crew can open from a link without an account.
 
@@ -105,6 +105,7 @@ These are counted from the repository or measured in live runs. Nothing is estim
 | 📍 | **Near me and recce mode** | Scout around your current position; a phone view for notes and photos on site |
 | 🗺️ | **Maps** | Leaflet with OpenStreetMap tiles; pins coloured by fit, click to move a pin |
 | ☀️ | **Light and sun** | Golden and blue hour and the sun's direction at call time, computed locally (NOAA) |
+| 🌙 | **Moonlight** | For a scene shot in the dark: the phase, how much is lit, moonrise and moonset, the hours the moon is up while the sky is dark, and which way its light comes from |
 | 🌧️ | **Weather and plan B** | Forecasts with a fallback provider, daily weather watch alerts, up to five cover sets per scene |
 | 🔊 | **Noise and services** | Noise risk against the scene's needs, nearest hospital, food, toilets and parking |
 | 🚚 | **Unit base and moves** | Car parks for the trucks, drive times between venues on the same day |
@@ -450,6 +451,7 @@ More on the schema and the entity relationships in [docs/architecture.md](docs/a
 | Blocking JPA on `boundedElastic` | JPA and Flyway are mature and simple. Moving them off the event loop keeps WebFlux responsive without R2DBC. |
 | Flyway owns the schema, Hibernate validates | Every change is a reviewed SQL migration. A mismatch fails at start-up, not in production data. |
 | Fit score computed in code | Asked for a number, the model anchored at 60. A verdict per requirement is easier to check and gives a real spread. |
+| Sun and moon computed here, not fetched | Their positions follow from the date and the place, so a published formula beats an API: no key, no rate limit, no outage, and the tests check it against an independent ephemeris. |
 | Provider-neutral interfaces (`LlmClient`, `LocationSearchClient`, `WeatherClient`, `RoutingClient`) | Providers changed during the build (Gemini to watsonx). Fallbacks for weather and places slot in behind the same interface. |
 | Keyless map and weather services | Anyone can run the app without accounts. Fallback servers cover the rate limits of a shared free host. |
 | Session cookie plus `X-Requested-With` | `HttpOnly` keeps the token from scripts; the header check stops cross-site requests without a CSRF token store. |

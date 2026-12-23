@@ -4,6 +4,7 @@ import { queryKeys } from '../api/queryKeys'
 import type {
   Location,
   LogisticsReport,
+  MoonDay,
   NoiseLevel,
   PlaceKind,
   SceneLight,
@@ -174,6 +175,43 @@ function SectionMessage({ status, message }: { status: SectionStatus; message: s
 
 const windows = (list: SolarDay['goldenHours'], day: string) => (list.length === 0 ? '—' : list.map((w) => timeWindow(w, day)).join(', '))
 
+/**
+ * The moon on each shoot day. Only shown for a scene shot in the dark, where it is the light the crew has
+ * when the sun has gone.
+ */
+function Moon({ days }: { days: MoonDay[] }) {
+  return (
+    <div className="mt-6 space-y-2">
+      <h4 className="text-xs font-medium tracking-wide text-subtle uppercase">Moon</h4>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs tracking-wide text-subtle uppercase">
+            <tr>
+              <th scope="col" className="py-2 pr-4 font-medium">Day</th>
+              <th scope="col" className="py-2 pr-4 font-medium">Phase</th>
+              <th scope="col" className="py-2 pr-4 font-medium">Moonrise</th>
+              <th scope="col" className="py-2 pr-4 font-medium">Moonset</th>
+              <th scope="col" className="py-2 font-medium">Moonlight after dark</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line-soft">
+            {days.map((day) => (
+              <tr key={day.date}>
+                <th scope="row" className="py-2 pr-4 font-medium whitespace-nowrap">{formatDate(day.date)}</th>
+                <td className="py-2 pr-4 whitespace-nowrap">{day.phase}, {day.illuminationPercent}% lit</td>
+                <td className="py-2 pr-4">{day.moonrise ? localTime(day.moonrise, day.date) : 'None'}</td>
+                <td className="py-2 pr-4">{day.moonset ? localTime(day.moonset, day.date) : 'None'}</td>
+                <td className="py-2">{windows(day.moonlitDarkness, day.date)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted">The moon's times are worked out here from the date and the position, like the sun's.</p>
+    </div>
+  )
+}
+
 function Light({ solar }: { solar: LogisticsReport['solar'] }) {
   const sceneLight = solar.sceneLight && sceneLightLabels[solar.sceneLight]
   const withSun = solar.days.some((day) => (day.sunPath?.length ?? 0) > 0)
@@ -223,6 +261,7 @@ function Light({ solar }: { solar: LogisticsReport['solar'] }) {
           </tbody>
         </table>
       </div>
+      {(solar.moonDays?.length ?? 0) > 0 && <Moon days={solar.moonDays!} />}
     </Panel>
   )
 }

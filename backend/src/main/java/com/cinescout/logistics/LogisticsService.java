@@ -16,6 +16,8 @@ import com.cinescout.logistics.LogisticsReport.WeatherDay;
 import com.cinescout.logistics.geocoding.Geocoder;
 import com.cinescout.logistics.places.PlacesClient;
 import com.cinescout.logistics.solar.SceneLight;
+import com.cinescout.logistics.solar.MoonCalculator;
+import com.cinescout.logistics.solar.MoonDay;
 import com.cinescout.logistics.solar.SolarCalculator;
 import com.cinescout.logistics.solar.SolarDay;
 import com.cinescout.logistics.weather.DailyWeather;
@@ -317,10 +319,16 @@ public class LogisticsService {
                 .map(entry -> SolarCalculator.day(entry.date(), located.point(), localZone, light, brief.callTime(), brief.wrapTime()))
                 .toList();
 
+        // The moon only matters when the scene is shot in the dark, and when the light is unknown it might be.
+        List<MoonDay> moonDays = light != null && !light.shotInTheDark() ? List.of()
+                : java.util.stream.IntStream.range(0, solarDays.size())
+                        .mapToObj(i -> MoonCalculator.day(plan.entries().get(i).date(), located.point(), localZone, solarDays.get(i)))
+                        .toList();
+
         return new LogisticsReport(LogisticsReport.VERSION, clock.instant(),
                 new Position(degrees(located.point().latitude()), degrees(located.point().longitude()), located.geocoded()),
                 zone.getId(), window,
-                new Solar(brief.timeOfDay(), light, solarDays),
+                new Solar(brief.timeOfDay(), light, solarDays, moonDays),
                 weatherSection, environment, unitBase, List.copyOf(notes), List.copyOf(attribution));
     }
 

@@ -756,6 +756,35 @@ export interface SolarDay {
   sunPath?: SunPosition[] | null
 }
 
+/** The moon on one shoot day, for a scene shot in the dark. */
+export interface MoonDay {
+  date: string
+  /** Null when the moon does not rise (or set) that day. */
+  moonrise: string | null
+  moonset: string | null
+  /** How much of the disc is lit in the middle of the night this day leads into. */
+  illuminationPercent: number
+  /** "Waxing gibbous", "Full moon"... */
+  phase: string
+  /** When the moon is up and the sun is more than 6 degrees down. */
+  moonlitDarkness: TimeWindow[]
+  /** Where the moon is at the same moments as the sun's path. */
+  moonPath: MoonPosition[]
+  /** The phase, the light and the hours in one line. */
+  summary: string
+}
+
+/** The moon at one moment, seen from the venue. */
+export interface MoonPosition {
+  at: string
+  azimuth: number
+  /** Degrees above the horizon; negative below it. */
+  altitude: number
+  compass: string
+  /** "Moon from SW (225°), 18° high at 23:00". */
+  text: string
+}
+
 /** The sun at one moment, seen from the venue. */
 export interface SunPosition {
   /** Local time with offset. */
@@ -831,7 +860,13 @@ export interface LogisticsReport {
   timeZone: string
   /** `assumed`: the scene has no dates, so the coming week was used; `truncated`: only the window's start is covered. */
   shootWindow: { start: string; end: string; assumed: boolean; truncated: boolean }
-  solar: { timeOfDay: string | null; sceneLight: SceneLight | null; days: SolarDay[] }
+  solar: {
+    timeOfDay: string | null
+    sceneLight: SceneLight | null
+    days: SolarDay[]
+    /** The moon on each shoot day; empty for a daylight scene and missing in older reports. */
+    moonDays?: MoonDay[] | null
+  }
   weather: { status: SectionStatus; message: string | null; days: WeatherDay[] }
   environment: {
     status: SectionStatus
