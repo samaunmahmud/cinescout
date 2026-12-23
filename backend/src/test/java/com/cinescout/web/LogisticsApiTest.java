@@ -7,6 +7,8 @@ import com.cinescout.logistics.geocoding.Geocoder;
 import com.cinescout.logistics.places.Place;
 import com.cinescout.logistics.places.PlaceKind;
 import com.cinescout.logistics.places.PlacesClient;
+import com.cinescout.logistics.shadow.Building;
+import com.cinescout.logistics.shadow.BuildingsClient;
 import com.cinescout.logistics.weather.DailyWeather;
 import com.cinescout.logistics.weather.WeatherClient;
 import com.cinescout.logistics.weather.WeatherSeries;
@@ -44,7 +46,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * The logistics endpoints end to end (HTTP, security, the real service, PostgreSQL) with only the three
- * providers (weather, places, geocoding) replaced by mocks. No AI keys are set: logistics must not need them.
+ * providers (weather, places, buildings, geocoding) replaced by mocks. No AI keys are set: logistics must not need them.
  */
 @SpringBootTest(properties = {
         // Fast retries, and breakers that cannot open mid-suite and disturb later tests.
@@ -59,6 +61,7 @@ class LogisticsApiTest extends ApiTest {
 
     @MockitoBean WeatherClient weather;
     @MockitoBean PlacesClient places;
+    @MockitoBean BuildingsClient buildings;
     @MockitoBean Geocoder geocoder;
 
     private final LocalDate today = LocalDate.now(ZoneOffset.UTC);
@@ -69,6 +72,9 @@ class LogisticsApiTest extends ApiTest {
         when(weather.forecastDaysBack()).thenReturn(30);
         when(weather.attribution()).thenReturn("Weather by Test");
         when(places.attribution()).thenReturn("Map by Test");
+        when(buildings.attribution()).thenReturn(""); // nothing fetched by default, so nothing to credit
+        when(buildings.radiusMeters()).thenReturn(200);
+        when(buildings.around(any())).thenReturn(Mono.just(List.of()));
         when(places.unitBaseRadiusMeters()).thenReturn(1_000);
         when(geocoder.attribution()).thenReturn("Geocoding by Test");
         when(weather.forecast(any(), any(), any())).thenAnswer(call -> Mono.just(series(call.getArgument(1), call.getArgument(2))));
@@ -180,6 +186,55 @@ class LogisticsApiTest extends ApiTest {
         assertThat(duskStart).isBefore(sunset);
         assertThat(first.path("goldenHours")).hasSize(2);
         assertThat(first.path("blueHours")).hasSize(2);
+    }
+
+    @Test
+    void theShadowSectionSaysWhetherTheSunReachesTheSpotItself() {
+        Account ada = register("Ada");
+        // A 60 m tower whose near wall is 15 m south of the venue: nothing gets past it in New York in winter,
+        // and little in summer.
+        when(buildings.attribution()).thenReturn("Buildings by Test");
+        when(buildings.around(any())).thenReturn(Mono.just(List.of(tower())));
+
+        JsonNode report = refreshed(ada, locatedVenue(ada));
+        JsonNode shadow = report.path("shadow");
+
+        assertThat(shadow.path("status").asText()).isEqualTo("OK");
+        assertThat(shadow.path("buildingsUsed").asInt()).isEqualTo(1);
+        assertThat(shadow.path("radiusMeters").asInt()).isEqualTo(200);
+        assertThat(shadow.path("days")).hasSize(3);
+        JsonNode day = shadow.path("days").get(0);
+        assertThat(day.path("shadeMinutes").asInt()).isPositive();
+        assertThat(day.path("blockers").get(0).path("name").asText()).isEqualTo("One Test Plaza");
+        assertThat(day.path("blockers").get(0).path("distanceMeters").asInt()).isBetween(10, 30);
+        assertThat(day.path("summary").asText()).contains("One Test Plaza");
+        assertThat(texts(report.path("attribution"))).contains("Buildings by Test");
+    }
+
+    @Test
+    void theRestOfTheReportStillComesBackWhenTheBuildingsCannotBeFetched() {
+        Account ada = register("Ada");
+        when(buildings.around(any()))
+                .thenReturn(Mono.error(new LogisticsException(Kind.RATE_LIMITED, "Overpass returned HTTP 429")));
+
+        JsonNode report = refreshed(ada, locatedVenue(ada));
+
+        assertThat(report.path("shadow").path("status").asText()).isEqualTo("RATE_LIMITED");
+        assertThat(report.path("shadow").path("days")).isEmpty();
+        assertThat(report.path("solar").path("days")).hasSize(3);
+        assertThat(report.path("weather").path("status").asText()).isEqualTo("OK");
+    }
+
+    /** A square tower 30 m a side, its near wall 15 m due south of the venue. */
+    private static Building tower() {
+        double north = -45 / 111_320.0;
+        double size = 30 / 111_320.0;
+        double east = size / Math.cos(Math.toRadians(40.7128));
+        return new Building("One Test Plaza", List.of(
+                new GeoPoint(40.7128 + north - size / 2, -74.006 - east / 2),
+                new GeoPoint(40.7128 + north - size / 2, -74.006 + east / 2),
+                new GeoPoint(40.7128 + north + size / 2, -74.006 + east / 2),
+                new GeoPoint(40.7128 + north + size / 2, -74.006 - east / 2)), 60, 0, false);
     }
 
     @Test

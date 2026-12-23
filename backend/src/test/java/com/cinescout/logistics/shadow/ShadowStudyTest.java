@@ -60,11 +60,17 @@ class ShadowStudyTest {
 
         assertThat(day.sunMinutes()).isGreaterThan(4 * 60);
         assertThat(day.shadeMinutes()).isGreaterThan(60);
-        assertThat(day.sunOnTheSpot()).isNotEmpty();
         assertThat(day.summary()).matches("(\\d+h|\\d+h \\d+m|\\d+ min) of sun on the spot and "
                 + "(\\d+h|\\d+h \\d+m|\\d+ min) in the shade of a building, mostly .+\\.");
-        // The sun comes round to the spot and leaves again, so sun and shade alternate.
-        assertThat(day.sunOnTheSpot().getFirst().start()).isAfter(day.inShade().getFirst().start());
+        // The midsummer sun rises in the north-east behind the low block, is taken by the terrace as it
+        // comes round, returns over the middle of the day and is taken again in the late afternoon: the
+        // windows have to alternate and cover the whole of the day the sun is up.
+        assertThat(day.sunOnTheSpot()).hasSize(3);
+        assertThat(day.inShade()).hasSize(2);
+        assertThat(day.sunOnTheSpot().getFirst().end()).isEqualTo(day.inShade().getFirst().start());
+        assertThat(day.inShade().getFirst().end()).isEqualTo(day.sunOnTheSpot().get(1).start());
+        assertThat(day.sunMinutes() + day.shadeMinutes())
+                .isEqualTo(study(MIDSUMMER, List.of()).sunMinutes());
     }
 
     @Test
