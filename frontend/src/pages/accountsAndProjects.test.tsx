@@ -174,11 +174,11 @@ describe('projects', () => {
     })
     renderApp('/projects')
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
-    expect(document.title).toBe('Log in · CineScout')
+    await waitFor(() => expect(document.title).toBe('Log in · CineScout'))
     const user = await logIn()
 
     await screen.findByRole('link', { name: /Night Shift/ })
-    expect(document.title).toBe('Projects · CineScout')
+    await waitFor(() => expect(document.title).toBe('Projects · CineScout'))
     await user.click(screen.getByRole('link', { name: /Night Shift/ }))
     await waitFor(() => expect(document.title).toBe('Night Shift · CineScout'))
   })
