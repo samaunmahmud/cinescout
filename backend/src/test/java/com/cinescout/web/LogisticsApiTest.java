@@ -219,7 +219,8 @@ class LogisticsApiTest extends ApiTest {
 
         JsonNode report = refreshed(ada, locatedVenue(ada));
 
-        assertThat(report.path("shadow").path("status").asText()).isEqualTo("RATE_LIMITED");
+        assertThat(report.path("shadow").path("status").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(report.path("shadow").path("message").asText()).isNotBlank();
         assertThat(report.path("shadow").path("days")).isEmpty();
         assertThat(report.path("solar").path("days")).hasSize(3);
         assertThat(report.path("weather").path("status").asText()).isEqualTo("OK");
