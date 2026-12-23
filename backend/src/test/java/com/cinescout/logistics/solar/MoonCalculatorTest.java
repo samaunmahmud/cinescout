@@ -65,33 +65,38 @@ class MoonCalculatorTest {
     }
 
     @Test
-    void aFullMoonIsUpAllNightAndACrescentIsNot() {
-        // 24 December 2026 is a full moon: it rises in the afternoon and is still up at dawn.
+    void aFullMoonLightsTheWholeNightAndACrescentOnlyTheStartOfIt() {
+        // 24 December 2026 is a full moon: it sets after dawn and rises again before dark, so this day
+        // holds the end of one moonlit night and the start of the next, split at midnight.
         MoonDay full = londonOn("2026-12-24");
-        assertThat(full.moonlitDarkness()).isNotEmpty();
-        TimeWindow longest = full.moonlitDarkness().stream()
-                .max((a, b) -> Long.compare(Duration.between(a.start(), a.end()).toMinutes(),
-                        Duration.between(b.start(), b.end()).toMinutes()))
-                .orElseThrow();
-        assertThat(Duration.between(longest.start(), longest.end()).toHours()).isGreaterThanOrEqualTo(13);
+        assertThat(full.moonlitDarkness()).hasSize(2);
+        assertThat(moonlitHours(full)).isGreaterThanOrEqualTo(13);
         assertThat(full.summary()).startsWith("Full moon, 99% lit: moonlight after dark");
 
-        // A thin crescent in March sets soon after the sun, so most of the night is dark.
+        // A waxing crescent in March sets before midnight, so the small hours are dark.
         MoonDay crescent = londonOn("2026-03-21");
-        long moonlitMinutes = crescent.moonlitDarkness().stream()
-                .mapToLong(w -> Duration.between(w.start(), w.end()).toMinutes()).sum();
-        assertThat(moonlitMinutes).isLessThan(120);
+        assertThat(crescent.moonlitDarkness()).hasSize(1);
+        assertThat(crescent.moonlitDarkness().getFirst().end().toLocalTime()).isBefore(LocalTime.of(23, 0));
+        assertThat(moonlitHours(crescent)).isLessThan(moonlitHours(full));
+    }
+
+    private static long moonlitHours(MoonDay day) {
+        return day.moonlitDarkness().stream()
+                .mapToLong(w -> Duration.between(w.start(), w.end()).toMinutes()).sum() / 60;
     }
 
     @Test
-    void saysWhenThereIsNoMoonlightAfterDarkAtAll() {
-        // A new moon is up with the sun, so it gives no light to a night exterior.
+    void aMoonTooThinToLightAnythingCountsAsNoMoonlight() {
+        // A new moon is up with the sun. In June it does not set until after civil twilight has ended, so
+        // half an hour of "moon up in the dark" would otherwise be reported for a 1% sliver.
         MoonDay newMoon = londonOn("2026-06-15");
 
         assertThat(newMoon.illuminationPercent()).isLessThanOrEqualTo(2);
         assertThat(newMoon.phase()).isEqualTo("New moon");
+        assertThat(newMoon.moonset()).isNotNull();
         assertThat(newMoon.moonlitDarkness()).isEmpty();
-        assertThat(newMoon.summary()).isEqualTo("New moon, 1% lit: no moonlight after dark, the moon is down whenever the sky is.");
+        assertThat(newMoon.summary())
+                .isEqualTo("New moon, 1% lit: too thin to light a night exterior, whether it is up or not.");
     }
 
     @Test
@@ -120,11 +125,11 @@ class MoonCalculatorTest {
         assertThat(moon.moonPath()).hasSameSizeAs(sun.sunPath());
         assertThat(moon.moonPath()).extracting(MoonPosition::at)
                 .containsExactlyElementsOf(sun.sunPath().stream().map(SunPosition::at).toList());
-        // Just after midnight a full moon is high in the south.
+        // In the small hours a full moon has crossed the south and is coming down in the south-west.
         MoonPosition midnight = moon.moonPath().getLast();
         assertThat(midnight.altitude()).isGreaterThan(50);
-        assertThat(midnight.compass()).isEqualTo("S");
-        assertThat(midnight.text()).matches("Moon from S \\(\\d+°\\), \\d+° high at 02:00");
+        assertThat(midnight.compass()).isEqualTo("SW");
+        assertThat(midnight.text()).matches("Moon from SW \\(\\d+°\\), \\d+° high at 02:00");
     }
 
     @Test

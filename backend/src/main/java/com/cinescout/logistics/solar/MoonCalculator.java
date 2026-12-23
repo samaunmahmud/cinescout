@@ -29,6 +29,12 @@ public final class MoonCalculator {
     static final double MOONRISE_ALTITUDE = 0.125;
     /** Darkness for this purpose: the sun more than 6 degrees down, the end of civil twilight. */
     static final double DARK_SUN_ELEVATION = -6;
+    /**
+     * A moon lit less than this gives a night exterior nothing to work with: a sliver a few per cent lit
+     * is some twelve magnitudes fainter than a full moon, so it is listed as no moonlight at all rather
+     * than as a window a gaffer would then have to discount.
+     */
+    static final double MIN_USEFUL_ILLUMINATION = 0.03;
 
     private static final long SAMPLE_SECONDS = 60;
     private static final int REFINE_STEPS = 6;
@@ -52,15 +58,17 @@ public final class MoonCalculator {
         OffsetDateTime moonset = up.stream().filter(i -> i[1] < end).reduce((a, b) -> b)
                 .map(i -> local(i[1], zone)).orElse(null);
 
-        List<TimeWindow> moonlit = intervals(start, end,
+        // The middle of the night this day leads into, so the figure suits a night shoot rather than a noon one.
+        long midnight = date.plusDays(1).atStartOfDay(zone).toEpochSecond();
+        double lit = illuminatedFraction(midnight);
+
+        List<TimeWindow> moonlit = lit < MIN_USEFUL_ILLUMINATION ? List.of() : intervals(start, end,
                 t -> altitude(t, point) >= MOONRISE_ALTITUDE && SolarCalculator.elevation(t, point) < DARK_SUN_ELEVATION)
                 .stream()
                 .map(i -> new TimeWindow(local(i[0], zone), local(i[1], zone)))
                 .toList();
 
-        // The middle of the night this day leads into, so the figure suits a night shoot rather than a noon one.
-        long midnight = date.plusDays(1).atStartOfDay(zone).toEpochSecond();
-        int percent = (int) Math.round(illuminatedFraction(midnight) * 100);
+        int percent = (int) Math.round(lit * 100);
         String phase = phase(midnight);
 
         List<MoonPosition> path = solarDay == null || solarDay.sunPath() == null ? List.of()
@@ -78,6 +86,9 @@ public final class MoonCalculator {
     /** One line for the call sheet: the phase, how much is lit, and when that light is actually up. */
     private static String summary(int percent, String phase, List<TimeWindow> moonlit) {
         String moon = "%s, %d%% lit".formatted(phase, percent);
+        if (percent < MIN_USEFUL_ILLUMINATION * 100) {
+            return moon + ": too thin to light a night exterior, whether it is up or not.";
+        }
         if (moonlit.isEmpty()) {
             return moon + ": no moonlight after dark, the moon is down whenever the sky is.";
         }
