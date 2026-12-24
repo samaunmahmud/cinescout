@@ -1,5 +1,5 @@
-import { Car, TriangleAlert } from 'lucide-react'
-import type { Move } from '../api/types'
+import { Car, Leaf, TriangleAlert } from 'lucide-react'
+import type { Move, MoveCarbon } from '../api/types'
 
 /**
  * A shoot day's company moves, in order: the drive from each venue to the next. A move longer than the project's
@@ -9,12 +9,15 @@ export function CompanyMoves({
   moves,
   warnAfterMinutes,
   attribution,
+  carbon,
   sheet = false,
 }: {
   moves: Move[]
   warnAfterMinutes: number
   /** The routing data's credit, shown under the list (the call sheet carries it in its footer instead). */
   attribution?: string
+  /** What the day's moves cost the air. Shown with the convoy it assumes, never on its own. */
+  carbon?: MoveCarbon | null
   sheet?: boolean
 }) {
   if (moves.length === 0) return null
@@ -31,6 +34,11 @@ export function CompanyMoves({
             </li>
           ))}
         </ul>
+        {carbon && (
+          <p className="mt-1">
+            {carbon.kilometres.toFixed(1)} km, about {Math.round(carbon.kilograms)} kg CO2e for {carbon.convoy}.
+          </p>
+        )}
       </div>
     )
   }
@@ -51,6 +59,16 @@ export function CompanyMoves({
           </li>
         ))}
       </ul>
+      {carbon && (
+        <p className="mt-1.5 flex items-start gap-1.5 text-xs text-muted">
+          <Leaf aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            About <strong className="font-semibold text-graphite">{Math.round(carbon.kilograms)} kg CO<sub>2</sub>e</strong>{' '}
+            for the day's moves, assuming {carbon.convoy}
+            {carbon.savingIfElectric >= 1 && <> — {Math.round(carbon.savingIfElectric)} kg less with electric cars</>}.
+          </span>
+        </p>
+      )}
       {attribution && moves.some((move) => move.status === 'OK') && (
         <p className="mt-1 text-xs text-muted">Drive times without traffic. {attribution}.</p>
       )}

@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
@@ -166,4 +167,48 @@ class MovesApiTest extends ApiTest {
 
         mallory.client().get().uri("/api/projects/" + project + "/moves").exchange().expectStatus().isNotFound();
     }
+    @Test
+    void everyMoveCarriesWhatItCostsTheAirAndSaysWhichConvoyThatAssumes() {
+        Account ada = register("Ada");
+        String project = project(ada);
+        venue(ada, scene(ada, project, 1, "2026-11-02", "07:00"), "Hampstead Heath", 51.5608, -0.1630);
+        venue(ada, scene(ada, project, 2, "2026-11-02", "10:00"), "Camden Lock", 51.5413, -0.1464);
+
+        JsonNode response = moves(ada, project);
+        JsonNode day = response.path("days").get(0);
+        JsonNode move = day.path("moves").get(0);
+        double kilometres = move.path("kilometres").asDouble();
+
+        assertThat(kilometres).isGreaterThan(0);
+        // 4 cars and 2 vans at the published 2026 factors, over the distance the router gave.
+        double expected = kilometres * (4 * 0.16591 + 2 * 0.25612);
+        assertThat(move.path("carbon").path("kilograms").asDouble()).isCloseTo(expected, within(0.02));
+        assertThat(move.path("carbon").path("convoy").asText())
+                .as("the only guess in the sum is always stated").isEqualTo("4 cars and 2 vans");
+        assertThat(move.path("carbon").path("savingIfElectric").asDouble()).isGreaterThan(0);
+        assertThat(move.path("carbon").path("text").asText()).contains("CO2e");
+
+        // The day and the schedule add up what their moves cost.
+        assertThat(day.path("carbon").path("kilograms").asDouble())
+                .isCloseTo(move.path("carbon").path("kilograms").asDouble(), within(0.02));
+        assertThat(response.path("carbon").path("kilometres").asDouble()).isCloseTo(kilometres, within(0.05));
+    }
+
+    @Test
+    void aMoveWithNoDistanceHasNoCarbonFigureRatherThanAConfidentNought() {
+        Account ada = register("Ada");
+        String project = project(ada);
+        venue(ada, scene(ada, project, 1, "2026-11-02", "07:00"), "Somewhere", 51.5608, -0.1630);
+        venue(ada, scene(ada, project, 2, "2026-11-02", "10:00"), "Pin not set yet", null, null);
+
+        JsonNode response = moves(ada, project);
+        JsonNode move = response.path("days").get(0).path("moves").get(0);
+
+        assertThat(move.path("status").asText()).isEqualTo("UNPLACED");
+        assertThat(move.path("carbon").isNull()).isTrue();
+        assertThat(response.path("days").get(0).path("carbon").isNull())
+                .as("a day where nothing could be worked out claims nothing").isTrue();
+        assertThat(response.path("carbon").isNull()).isTrue();
+    }
+
 }
