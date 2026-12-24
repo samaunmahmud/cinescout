@@ -319,11 +319,10 @@ public class LogisticsService {
                 .map(entry -> SolarCalculator.day(entry.date(), located.point(), localZone, light, brief.callTime(), brief.wrapTime()))
                 .toList();
 
+        // A day whose window was assumed says so on the day itself (NoiseDay.shootWindowAssumed), which the
+        // quiet-hours panel shows; it is a caveat of that section rather than of the whole report, so it is
+        // not repeated in the notes.
         LogisticsReport.QuietHours quietHours = quietHours(window, environment, brief);
-        if (quietHours.days().stream().anyMatch(day -> day.shootWindowAssumed())) {
-            notes.add("The scene has no call and wrap time, so the quiet windows are worked out over an assumed "
-                    + "working day of 8am to 6pm.");
-        }
 
         return new LogisticsReport(LogisticsReport.VERSION, clock.instant(),
                 new Position(degrees(located.point().latitude()), degrees(located.point().longitude()), located.geocoded()),

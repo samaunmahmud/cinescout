@@ -175,6 +175,8 @@ describe("a location's logistics", () => {
     const panel = await screen.findByRole('region', { name: 'Quiet windows' })
     expect(panel).toHaveTextContent('not a measurement here')
     expect(panel).toHaveTextContent('listen on the recce')
+    // One of the fixture's days has no call and wrap time, so the panel explains what it assumed instead.
+    expect(panel).toHaveTextContent('working day of 08:00 to 18:00')
   })
 
   it('ask for a refresh of a report made before quiet windows were worked out', async () => {

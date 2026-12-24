@@ -383,6 +383,12 @@ function QuietWindows({ quietHours }: { quietHours: QuietHours | null | undefine
         {formatSpan(quietHours.minQuietMinutes)} or more with none of them. These are the usual hours for each kind of
         source, not a measurement here: listen on the recce before you plan a dialogue scene around them.
       </p>
+      {quietHours.days.some((day) => day.shootWindowAssumed) && (
+        <p className="text-sm text-muted">
+          The scene has no call and wrap time, so the days marked assumed are worked out over a working day of 08:00 to
+          18:00. Set the scene's call and wrap for the hours you will actually be there.
+        </p>
+      )}
       <SectionMessage status={quietHours.status} message={quietHours.message} />
       {quietHours.status === 'OK' && quietHours.days.length === 0 && (
         <p className="text-sm text-muted">No shoot days to work out.</p>

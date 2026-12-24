@@ -218,6 +218,40 @@ class LogisticsApiTest extends ApiTest {
     }
 
     @Test
+    void theQuietHoursCoverEveryShootDayAndSayWhereTheHoursCameFrom() {
+        Account ada = register("Ada");
+
+        JsonNode quietHours = refreshed(ada, locatedVenue(ada)).path("quietHours");
+
+        assertThat(quietHours.path("status").asText()).isEqualTo("OK");
+        assertThat(quietHours.path("minQuietMinutes").asInt()).isEqualTo(15);
+        assertThat(quietHours.path("days")).hasSize(3);
+
+        JsonNode first = quietHours.path("days").get(0);
+        assertThat(first.path("date").asText()).isEqualTo(today.plusDays(1).toString());
+        // The venue's only noise source is a railway, which keeps no hours: nothing is left clear.
+        assertThat(first.path("sources")).hasSize(1);
+        assertThat(first.path("sources").get(0).path("kind").asText()).isEqualTo("RAILWAY");
+        assertThat(first.path("sources").get(0).path("allDay").asBoolean()).isTrue();
+        assertThat(first.path("sources").get(0).path("assumed").asBoolean()).isTrue();
+        assertThat(first.path("sources").get(0).path("basis").asText()).isNotBlank();
+        assertThat(first.path("quiet")).isEmpty();
+        assertThat(first.path("coveredMinutes").asLong()).isPositive();
+    }
+
+    @Test
+    void withTheMapServiceDownTheQuietHoursHaveNothingToWorkFrom() {
+        when(places.around(any())).thenReturn(Mono.error(new LogisticsException(Kind.RATE_LIMITED, "Overpass returned HTTP 429")));
+        Account ada = register("Ada");
+
+        JsonNode quietHours = refreshed(ada, locatedVenue(ada)).path("quietHours");
+
+        assertThat(quietHours.path("status").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(quietHours.path("message").asText()).contains("could not be looked up");
+        assertThat(quietHours.path("days")).isEmpty();
+    }
+
+    @Test
     void theUnitBaseListsTheBiggestSitesFirstWhereTheMapSaysHowBig() {
         Account ada = register("Ada");
         String locationId = locatedVenue(ada);
