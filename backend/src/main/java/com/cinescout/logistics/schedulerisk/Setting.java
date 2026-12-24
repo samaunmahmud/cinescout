@@ -74,9 +74,41 @@ public final class Setting {
         return Kind.UNKNOWN;
     }
 
+    /**
+     * Reads the first of several descriptions that says anything definite.
+     *
+     * <p>A scene carries its setting in two places: the field a script analysis filled in, and its
+     * own title, which for a screenplay is usually the slug line ("EXT. BRIGHTON PIER - DAY").
+     * The analysed field is asked first because it is the one meant for this, and the title is a
+     * fallback rather than a vote: they are not merged, because a title naming a kitchen should
+     * not overturn an analysis that said the scene shoots outside it.
+     */
+    public static Kind firstDefinite(String... descriptions) {
+        if (descriptions == null) {
+            return Kind.UNKNOWN;
+        }
+        for (String description : descriptions) {
+            Kind kind = of(description);
+            if (kind != Kind.UNKNOWN) {
+                return kind;
+            }
+        }
+        return Kind.UNKNOWN;
+    }
+
     /** True when the weather can stop it: outside, or a setting nobody could read. */
     public static boolean weatherCanStopIt(String settingType) {
         return of(settingType) != Kind.INTERIOR;
+    }
+
+    /** True when the weather can stop it, reading the setting and then the title. */
+    public static boolean weatherCanStopAny(String... descriptions) {
+        return firstDefinite(descriptions) != Kind.INTERIOR;
+    }
+
+    /** True when it is counted as exterior only because nothing could be read. */
+    public static boolean assumedAny(String... descriptions) {
+        return firstDefinite(descriptions) == Kind.UNKNOWN;
     }
 
     /** True when it is counted as exterior only because the setting could not be read. */

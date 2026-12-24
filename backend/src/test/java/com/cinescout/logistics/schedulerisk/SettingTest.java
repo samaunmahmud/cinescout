@@ -67,6 +67,34 @@ class SettingTest {
     }
 
     @Test
+    void theAnalysedFieldIsAskedBeforeTheTitle() {
+        // A title naming a kitchen should not overturn an analysis that said the scene shoots
+        // outside it, so the two are read in order rather than merged.
+        assertThat(Setting.firstDefinite("EXT. GARDEN", "The kitchen window")).isEqualTo(Kind.EXTERIOR);
+        assertThat(Setting.firstDefinite("INT. KITCHEN", "Garden party")).isEqualTo(Kind.INTERIOR);
+    }
+
+    @Test
+    void theTitleIsUsedOnlyWhenTheAnalysedFieldSaysNothing() {
+        assertThat(Setting.firstDefinite(null, "EXT. BRIGHTON PIER - DAY")).isEqualTo(Kind.EXTERIOR);
+        assertThat(Setting.firstDefinite("", "INT. KITCHEN - NIGHT")).isEqualTo(Kind.INTERIOR);
+        assertThat(Setting.firstDefinite("somewhere moody", "EXT. MOOR")).isEqualTo(Kind.EXTERIOR);
+    }
+
+    @Test
+    void anUnparsedSceneWithAnUninformativeTitleIsAnAdmittedAssumption() {
+        assertThat(Setting.firstDefinite(null, "Scene 14")).isEqualTo(Kind.UNKNOWN);
+        assertThat(Setting.weatherCanStopAny(null, "Scene 14")).isTrue();
+        assertThat(Setting.assumedAny(null, "Scene 14")).isTrue();
+    }
+
+    @Test
+    void readingNothingAtAllIsUnknownRatherThanAnError() {
+        assertThat(Setting.firstDefinite()).isEqualTo(Kind.UNKNOWN);
+        assertThat(Setting.firstDefinite((String[]) null)).isEqualTo(Kind.UNKNOWN);
+    }
+
+    @Test
     void caseAndSurroundingPunctuationDoNotChangeTheReading() {
         assertThat(Setting.of("ext. pier")).isEqualTo(Kind.EXTERIOR);
         assertThat(Setting.of("  EXTERIOR  ")).isEqualTo(Kind.EXTERIOR);
