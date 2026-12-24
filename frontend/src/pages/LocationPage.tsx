@@ -513,8 +513,7 @@ function Contact({ location }: { location: Location }) {
               '—'
             )}
           </Fact>
-          <div className="sm:col-span-2 lg:col-span-1 xl:col-span-2">
-          <Fact icon={Mail} label="Email">
+          <Fact icon={Mail} label="Email" className="sm:col-span-2 lg:col-span-1 xl:col-span-2">
             {location.contactEmail ? (
               <a href={`mailto:${location.contactEmail}`} className="break-words text-cue-ink underline hover:text-cue-deep">
                 {location.contactEmail}
@@ -523,7 +522,6 @@ function Contact({ location }: { location: Location }) {
               '—'
             )}
           </Fact>
-          </div>
         </dl>
       ) : (
         <p className="text-sm text-muted">Nobody yet. Add who to talk to here, and emails to this venue start out addressed to them.</p>

@@ -179,17 +179,24 @@ export function Slate({ number, className = '' }: { number: number | null; class
   )
 }
 
-/** One figure in a row of facts: a label, a value, an optional icon. */
-export function Fact({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
+/**
+ * One figure in a row of facts: a label, a value, an optional icon.
+ *
+ * Inside a <dl>, the wrapper may only hold the <dt>/<dd> pair, so the icon lives inside the <dt> and is
+ * positioned to the left rather than sitting in a column of its own. Anything else puts the <dt> out of
+ * reach of its list and a screen reader stops reading the pair as a pair. `className` is for the grid
+ * classes a caller would otherwise add in a wrapper <div>, which would orphan the pair the same way.
+ */
+export function Fact({ icon: Icon, label, children, className = '' }: { icon: LucideIcon; label: string; children: ReactNode; className?: string }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-line bg-paper px-3.5 py-3 shadow-[var(--shadow-card)]">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-tape">
-        <Icon aria-hidden className="size-4 text-cue-ink" />
-      </span>
-      <div className="min-w-0">
-        <dt className="text-xs font-medium text-muted">{label}</dt>
-        <dd className="mt-0.5 text-sm font-semibold text-ink">{children}</dd>
-      </div>
+    <div className={`relative rounded-xl border border-line bg-paper py-3 pr-3.5 pl-[3.25rem] shadow-[var(--shadow-card)] ${className}`}>
+      <dt className="text-xs font-medium text-muted">
+        <span className="absolute top-3 left-3.5 flex size-8 items-center justify-center rounded-lg bg-tape">
+          <Icon aria-hidden className="size-4 text-cue-ink" />
+        </span>
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-sm font-semibold text-ink">{children}</dd>
     </div>
   )
 }
