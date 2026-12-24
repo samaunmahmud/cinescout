@@ -86,7 +86,7 @@ These are counted from the repository or measured in live runs. Nothing is estim
 | | |
 |---|---|
 | **840** | backend tests (JUnit 5, Mockito, WireMock, Testcontainers); 2 live smoke tests are skipped by default |
-| **332** | web app tests (Vitest, Testing Library) |
+| **348** | web app tests (Vitest, Testing Library), including an automated WCAG 2.1 AA pass over 11 pages and states |
 | **133** | HTTP endpoints across 36 controllers |
 | **30** | Flyway migrations; Hibernate only validates the schema |
 | **36** | film offices in the permit guide: all 33 London boroughs, plus New York City, Los Angeles and Paris |
@@ -195,6 +195,10 @@ flowchart LR
 
 - Backend: JUnit 5 and Mockito for units, WireMock for every external API, Testcontainers for a real PostgreSQL.
 - Web: Vitest and Testing Library. The fake server fails any test that makes a request it was not told about.
+- Accessibility: `axe-core` runs the WCAG 2.1 A and AA rules over the pages a user lands on and over the empty and
+  error states, and the test fails with the rule and a CSS path to the element. axe only checks the part of WCAG a
+  machine can check, so a clean run is a floor, not a certificate: keyboard order, focus and whether the words make
+  sense still need a person.
 - Live smoke tests for watsonx and Parallel are opt-in, so the normal run needs no keys and costs nothing.
 
 **CI** (`.github/workflows/ci.yml`, on every push to `main` and every pull request)
