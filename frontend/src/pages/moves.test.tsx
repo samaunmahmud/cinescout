@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import type { Move, MoveCarbon, Moves } from '../api/types'
+import type { Move, MoveCarbon, MoveClearance, Moves } from '../api/types'
 import { fakeServer, json, problem } from '../test/fakeServer'
 import { ada, logIn, pageOf, project, schedule } from '../test/fixtures'
 import { renderApp } from '../test/renderApp'
@@ -19,6 +20,7 @@ function move(overrides: Partial<Move> = {}): Move {
     tooLong: false,
     text: 'Tom’s Diner to Sky Bar: 21 min, 7.8 km by road',
     carbon: carbon(7.8),
+    clearance: null,
     ...overrides,
   }
 }
@@ -121,5 +123,73 @@ describe('company moves', () => {
     const later = within(await screen.findByRole('region', { name: 'Company moves on later shoot days' }))
     expect(await later.findByText(/set both venues’ pins/)).toBeInTheDocument()
     expect(later.queryByText(/kg CO/)).not.toBeInTheDocument()
+  })
+})
+
+/**
+ * Whether the unit's vehicles fit the drive. The route comes from OSRM's car profile, so the one
+ * thing the screen must never do is let a move with no check on it read as a clear road.
+ */
+describe('company moves: will the trucks fit', () => {
+  function clearance(overrides: Partial<MoveClearance> = {}): MoveClearance {
+    return {
+      verdict: 'BLOCKED',
+      found: 1,
+      toCheck: 0,
+      limits: [{
+        sort: 'HEIGHT', verdict: 'BLOCKED', road: 'Bridge Road', limit: 3.8, raw: '3.8',
+        physical: true, latitude: 51.5, longitude: -0.1,
+        text: 'The 7.5t truck stands 4.00 m and the limit on Bridge Road is 3.80 m. It does not fit.',
+      }],
+      text: '1 limit on this route stops the 7.5t truck. The unit needs another way round.',
+      ...overrides,
+    }
+  }
+
+  /** The schedule with the first move carrying this clearance, and the day it is on. */
+  async function dayWith(checked: MoveClearance | null) {
+    const first = move({ clearance: checked })
+    fakeServer({
+      ...base,
+      'GET /api/projects/p1/moves': () => json({
+        ...moves,
+        days: [{ ...moves.days[0], moves: [first, ...moves.days[0].moves.slice(1)] }, ...moves.days.slice(1)],
+      }),
+    })
+    renderApp('/projects/p1?tab=schedule')
+    await logIn()
+    return within(await screen.findByRole('region', { name: /Monday.*October.*2026/ }))
+  }
+
+  it('says on the move itself when a bridge stops the truck, and shows the limit when asked', async () => {
+    const user = userEvent.setup()
+    const day = await dayWith(clearance())
+
+    expect(await day.findByText(/needs another way round/)).toBeInTheDocument()
+
+    await user.click(day.getByRole('button', { name: /needs another way round/ }))
+    expect(day.getByText(/the limit on Bridge Road is 3\.80 m/)).toBeInTheDocument()
+    expect(day.getByRole('link', { name: /see it on the map/i })).toHaveAttribute(
+      'href', expect.stringContaining('mlat=51.5') as unknown as string)
+  })
+
+  it('shows nothing at all for a move it has not checked, rather than a tick', async () => {
+    const day = await dayWith(null)
+
+    expect(await day.findByText('Tom’s Diner to Sky Bar: 21 min, 7.8 km by road')).toBeInTheDocument()
+    expect(day.queryByText(/Fits:|Won’t fit:|Not known:|Tight:/)).not.toBeInTheDocument()
+  })
+
+  it('calls an empty result not known, because nobody having surveyed a road is not a clear road', async () => {
+    const day = await dayWith(clearance({
+      verdict: 'UNKNOWN', found: 0, limits: [],
+      text: 'No height, width or weight limit is recorded along this route. That is not the same'
+        + ' as none being there: OpenStreetMap has only what somebody has surveyed, so a driver'
+        + ' still has to read the signs.',
+    }))
+
+    expect(await day.findByText(/still has to read the signs/)).toBeInTheDocument()
+    expect(day.getByText(/Not known:/)).toBeInTheDocument()
+    expect(day.queryByText(/Show the/)).not.toBeInTheDocument()
   })
 })

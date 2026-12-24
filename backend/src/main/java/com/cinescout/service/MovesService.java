@@ -6,6 +6,10 @@ import com.cinescout.domain.ProjectRole;
 import com.cinescout.domain.Scene;
 import com.cinescout.dto.MovesResponse;
 import com.cinescout.logistics.carbon.CompanyMoveCarbon;
+import com.cinescout.logistics.clearance.ClearanceCheck;
+import com.cinescout.logistics.clearance.ClearanceProperties;
+import com.cinescout.logistics.clearance.Convoy;
+import com.cinescout.logistics.clearance.RestrictionsClient;
 import com.cinescout.dto.MovesResponse.Move;
 import com.cinescout.dto.MovesResponse.Status;
 import com.cinescout.logistics.GeoPoint;
@@ -58,16 +62,23 @@ public class MovesService {
     private final Guard guard;
     private final ProjectAccess access;
     private final BlockingTransactions db;
+    private final RestrictionsClient restrictions;
+    private final List<Convoy> convoy;
     private final Duration warnAfter;
     private final int maxLookups;
 
     public MovesService(SceneRepository scenes, LocationRepository locations, RouteCache cache, RoutingClient router, GuardFactory guards,
-                        ProjectAccess access, BlockingTransactions db,
+                        ProjectAccess access, BlockingTransactions db, RestrictionsClient restrictions, ClearanceProperties clearance,
                         @Value("${cinescout.moves.warn-after:60m}") Duration warnAfter,
                         @Value("${cinescout.moves.max-lookups:8}") int maxLookups) {
         this.scenes = scenes;
         this.locations = locations;
         this.cache = cache;
+        this.restrictions = restrictions;
+        // The van is always in the unit; the second vehicle is whatever the production says its
+        // biggest is, which decides whether a route works.
+        this.convoy = List.of(Convoy.VAN,
+                new Convoy("biggest vehicle", clearance.heightMetres(), Convoy.TRUCK.widthMetres(), clearance.weightTonnes()));
         this.router = router;
         this.guard = guards.create("routing",
                 error -> error instanceof LogisticsException e && e.isRetryable(),
@@ -90,6 +101,7 @@ public class MovesService {
                     return plan(userId, projectId);
                 })
                 .flatMap(plan -> fill(plan, permit))
+                .flatMap(this::checkTheTrucksFit)
                 .map(this::respond);
     }
 
@@ -109,6 +121,7 @@ public class MovesService {
         final Scene toScene;
         Status status;
         Route route;
+        ClearanceCheck.Clearance clearance;
 
         Leg(LocalDate date, Scene fromScene, Location from, Scene toScene, Location to) {
             this.date = date;
@@ -171,6 +184,38 @@ public class MovesService {
             }
         }
         return legs;
+    }
+
+    /**
+     * Checks the drives against the unit's vehicles.
+     *
+     * <p>The routes above come from OSRM's car profile, which knows nothing about a four-metre
+     * grip truck. Handing a production a drive time without saying whether its lorries fit is
+     * worse than not working the drive out at all, because it reads as an answer.
+     *
+     * <p>At most {@code maxLookups} moves are checked per request, as with the routing itself, so
+     * a schedule with thirty moves does not become thirty queries to a shared public server. The
+     * rest come back as not known, which is what they are.
+     */
+    private Mono<List<Leg>> checkTheTrucksFit(List<Leg> legs) {
+        List<Leg> drivable = legs.stream()
+                .filter(leg -> leg.status == Status.OK && leg.route != null && !leg.route.shape().isEmpty())
+                .limit(maxLookups)
+                .toList();
+        if (drivable.isEmpty()) {
+            return Mono.just(legs);
+        }
+        return Flux.fromIterable(drivable)
+                .concatMap(leg -> restrictions.along(leg.route.shape())
+                        .map(found -> ClearanceCheck.check(found, convoy))
+                        .doOnNext(clearance -> leg.clearance = clearance)
+                        .onErrorResume(error -> {
+                            // A lookup that failed is not a road with no limits on it. Leaving the
+                            // clearance null says "not checked", which is what the screen shows.
+                            log.info("Could not check clearances for a company move: {}", error.toString());
+                            return Mono.empty();
+                        }))
+                .then(Mono.just(legs));
     }
 
     /** Asks the router for up to {@code maxLookups} pending legs, one at a time, keeping each answer. */
@@ -240,7 +285,7 @@ public class MovesService {
                 default -> "the routing service could not be reached; try again later";
             };
             return new Move(leg.from.getId(), leg.from.getName(), leg.fromScene.getId(), leg.to.getId(), leg.to.getName(), leg.toScene.getId(),
-                    leg.status, null, null, false, between + ": " + why, null);
+                    leg.status, null, null, false, between + ": " + why, null, null);
         }
         int minutes = (int) Math.ceil(leg.route.durationSeconds() / 60);
         double kilometres = Math.round(leg.route.distanceMeters() / 100) / 10.0;
@@ -248,7 +293,29 @@ public class MovesService {
         return new Move(leg.from.getId(), leg.from.getName(), leg.fromScene.getId(), leg.to.getId(), leg.to.getName(), leg.toScene.getId(),
                 Status.OK, minutes, kilometres, tooLong,
                 String.format(Locale.ROOT, "%s: %s, %.1f km by road", between, duration(minutes), kilometres),
-                carbon(CompanyMoveCarbon.move(kilometres, CompanyMoveCarbon.DEFAULT)));
+                carbon(CompanyMoveCarbon.move(kilometres, CompanyMoveCarbon.DEFAULT)),
+                clearance(leg.clearance));
+    }
+
+    /** Null when the move was not checked, which the screen tells apart from a clear road. */
+    private static MovesResponse.Clearance clearance(ClearanceCheck.Clearance checked) {
+        if (checked == null) {
+            return null;
+        }
+        List<MovesResponse.Limit> limits = checked.findings().stream()
+                .map(finding -> new MovesResponse.Limit(
+                        finding.restriction().sort().name(),
+                        finding.verdict().name(),
+                        finding.restriction().road(),
+                        finding.restriction().limit().measured() ? finding.restriction().limit().value() : null,
+                        finding.restriction().limit().raw(),
+                        finding.restriction().physical(),
+                        finding.restriction().latitude(),
+                        finding.restriction().longitude(),
+                        finding.summary()))
+                .toList();
+        return new MovesResponse.Clearance(checked.verdict().name(), checked.restrictionsFound(),
+                checked.toCheck(), limits, checked.summary());
     }
 
     /** "21 min", "1 h 05 min". */
