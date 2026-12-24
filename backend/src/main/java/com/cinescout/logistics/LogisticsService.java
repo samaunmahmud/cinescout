@@ -7,6 +7,8 @@ import com.cinescout.domain.Scene;
 import com.cinescout.domain.SceneRequirements;
 import com.cinescout.logistics.LogisticsException.Kind;
 import com.cinescout.logistics.LogisticsReport.Environment;
+import com.cinescout.logistics.noise.NoiseDay;
+import com.cinescout.logistics.noise.QuietHoursPlanner;
 import com.cinescout.logistics.LogisticsReport.Position;
 import com.cinescout.logistics.LogisticsReport.SectionStatus;
 import com.cinescout.logistics.LogisticsReport.ShootWindow;
@@ -317,11 +319,35 @@ public class LogisticsService {
                 .map(entry -> SolarCalculator.day(entry.date(), located.point(), localZone, light, brief.callTime(), brief.wrapTime()))
                 .toList();
 
+        // A day whose window was assumed says so on the day itself (NoiseDay.shootWindowAssumed), which the
+        // quiet-hours panel shows; it is a caveat of that section rather than of the whole report, so it is
+        // not repeated in the notes.
+        LogisticsReport.QuietHours quietHours = quietHours(window, environment, brief);
+
         return new LogisticsReport(LogisticsReport.VERSION, clock.instant(),
                 new Position(degrees(located.point().latitude()), degrees(located.point().longitude()), located.geocoded()),
                 zone.getId(), window,
                 new Solar(brief.timeOfDay(), light, solarDays),
-                weatherSection, environment, unitBase, List.copyOf(notes), List.copyOf(attribution));
+                weatherSection, environment, quietHours, unitBase, List.copyOf(notes), List.copyOf(attribution));
+    }
+
+    /**
+     * When the sources the map found are expected to be heard on each shoot day. The surroundings lookup is what
+     * finds those sources, so when it fails this section has nothing to work from and is unavailable with it.
+     */
+    private LogisticsReport.QuietHours quietHours(ShootWindow window, Environment environment, Brief brief) {
+        int minQuiet = props.minQuietMinutes();
+        if (environment.status() == SectionStatus.UNAVAILABLE) {
+            return new LogisticsReport.QuietHours(SectionStatus.UNAVAILABLE,
+                    "The quiet windows need the places around the venue, which could not be looked up; try again later.",
+                    minQuiet, List.of());
+        }
+        List<QuietHoursPlanner.Source> sources = environment.noiseSources().stream()
+                .map(source -> new QuietHoursPlanner.Source(source.kind(), source.name(), source.distanceMeters()))
+                .toList();
+        List<LocalDate> dates = window.start().datesUntil(window.end().plusDays(1)).toList();
+        List<NoiseDay> days = QuietHoursPlanner.days(dates, sources, brief.callTime(), brief.wrapTime(), minQuiet);
+        return new LogisticsReport.QuietHours(SectionStatus.OK, null, minQuiet, days);
     }
 
     private static Weather weatherSection(WeatherPlan plan, Fetch forecast, Fetch history, SceneLight light,

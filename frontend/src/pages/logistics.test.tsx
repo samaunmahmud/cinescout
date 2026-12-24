@@ -149,6 +149,63 @@ describe("a location's logistics", () => {
     expect(await screen.findByRole('region', { name: 'Unit base' })).toHaveTextContent('Refresh it to see sites nearby')
   })
 
+  it('say when during each shoot day the sources nearby are expected, and what is left for dialogue', async () => {
+    serverFor(() => location({ logistics: logisticsReport() }))
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    const panel = await screen.findByRole('region', { name: 'Quiet windows' })
+    const days = within(panel).getByRole('list', { name: 'Quiet windows by day' })
+
+    // A main road runs all day, so there is nothing clear to offer.
+    expect(within(days).getByText(/No clear window/)).toBeInTheDocument()
+    expect(within(days).getByText(/any hour/)).toBeInTheDocument()
+
+    // The Sunday has a building site that is not working, so the whole assumed day is clear.
+    expect(within(days).getByText(/08:00–18:00 \(10 h\)/)).toBeInTheDocument()
+    expect(within(days).getByText(/Not expected today: Site hoarding/)).toBeInTheDocument()
+    expect(within(days).getByText(/shooting 08:00–18:00 \(assumed\)/)).toBeInTheDocument()
+  })
+
+  it('say the quiet windows are assumptions rather than a measurement', async () => {
+    serverFor(() => location({ logistics: logisticsReport() }))
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    const panel = await screen.findByRole('region', { name: 'Quiet windows' })
+    expect(panel).toHaveTextContent('not a measurement here')
+    expect(panel).toHaveTextContent('listen on the recce')
+    // One of the fixture's days has no call and wrap time, so the panel explains what it assumed instead.
+    expect(panel).toHaveTextContent('working day of 08:00 to 18:00')
+  })
+
+  it('ask for a refresh of a report made before quiet windows were worked out', async () => {
+    serverFor(() => location({ logistics: logisticsReport({ quietHours: undefined }) }))
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    expect(await screen.findByRole('region', { name: 'Quiet windows' })).toHaveTextContent('Refresh it to see them')
+  })
+
+  it('explain the quiet windows cannot be worked out when the map is down', async () => {
+    serverFor(() =>
+      location({
+        logistics: logisticsReport({
+          quietHours: {
+            status: 'UNAVAILABLE',
+            message: 'The quiet windows need the places around the venue, which could not be looked up; try again later.',
+            minQuietMinutes: 15,
+            days: [],
+          },
+        }),
+      }),
+    )
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    expect(await screen.findByRole('region', { name: 'Quiet windows' })).toHaveTextContent('could not be looked up')
+  })
+
   it('explain a venue that cannot be found on the map', async () => {
     serverFor(() => location(), {
       'POST /api/locations/l1/logistics': () =>
