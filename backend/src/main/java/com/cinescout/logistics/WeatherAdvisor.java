@@ -7,12 +7,22 @@ import com.cinescout.logistics.weather.DailyWeather;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Reads a day's weather the way a first AD would: what it means for the shoot, in plain words. */
-final class WeatherAdvisor {
+/**
+ * Reads a day's weather the way a first AD would: what it means for the shoot, in plain words.
+ *
+ * <p>Public where the schedule-risk model needs the same thresholds. One source for what counts
+ * as too wet or too windy: two would eventually disagree, and a warning that contradicts the risk
+ * figures is worse than either on its own.
+ */
+public final class WeatherAdvisor {
 
     static final int RAIN_PROBABILITY_PERCENT = 50;
-    static final double RAIN_MM = 5;
-    static final double STRONG_GUSTS_KMH = 50;
+
+    /** Rain in a day past which an exterior is not really workable. */
+    public static final double RAIN_MM = 5;
+
+    /** Gusts past which an exterior is not really workable. */
+    public static final double STRONG_GUSTS_KMH = 50;
     static final double MICROPHONE_GUSTS_KMH = 30;
     static final double HOT_C = 32;
     static final double FREEZING_C = 0;

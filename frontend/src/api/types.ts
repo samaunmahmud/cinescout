@@ -131,6 +131,55 @@ export interface SceneRequirements {
 }
 
 /** A project's shoot as a calendar: the scenes by the day their shoot starts, and where each will be shot. */
+/**
+ * Whether the schedule survives its own weather: a climatology, not a forecast. What those weeks
+ * at those places are usually like, which is useful in pre-production and worthless the week
+ * before.
+ */
+export interface ScheduleRisk {
+  shootDays: number;
+  /** How many of them the weather can stop. */
+  exteriorDays: number;
+  /** How many of those have a cover set, so a washout costs nothing. */
+  coveredDays: number;
+  /** Days counted as exterior only because the setting could not be read. */
+  assumedExterior: number;
+  contingencyDays: number;
+  /** Days you would expect to lose, on the record. */
+  expectedLost: number;
+  /** The chance of needing more than the contingency allows, 0 to 1. */
+  overrunChance: number;
+  /** Contingency days that would make it safe four times in five. */
+  needForEighty: number;
+  /** And nineteen in twenty. */
+  needForNinety: number;
+  /** The chance of losing exactly 0, 1, 2 ... days. */
+  distribution: number[];
+  riskiest: ScheduleRiskDay[];
+  /** Of those, the ones with no cover set yet. */
+  worthCovering: ScheduleRiskDay[];
+  /** Days whose record is too short to put a figure on. */
+  thinEvidence: ScheduleRiskDay[];
+  summary: string;
+  attribution: string;
+}
+
+export interface ScheduleRiskDay {
+  date: string;
+  venue: string | null;
+  setting: string | null;
+  covered: boolean;
+  /** The share of comparable days in the record that were unworkable; null when unknown. */
+  washoutPercent: number | null;
+  low: number | null;
+  /** A wide gap to `low` means a short record, not a volatile place. */
+  high: number | null;
+  years: number;
+  /** True when counted as exterior only because the setting could not be read. */
+  assumed: boolean;
+  why: string | null;
+}
+
 export interface Schedule {
   /** Earliest first; each day's scenes in script order. */
   days: { date: string; scenes: ScheduledScene[] }[]

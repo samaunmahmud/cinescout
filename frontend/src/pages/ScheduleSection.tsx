@@ -13,6 +13,7 @@ import { availabilityLabels, bookingText, clockTime, timeWindow } from '../lib/a
 import { batchLogisticsSummary, dayConditions, formatDate, formatDay, scheduleSummary, shortDay } from '../lib/format'
 import { useCanEdit } from '../components/projectRole'
 import { CompanyMoves } from '../components/CompanyMoves'
+import { ScheduleWeather } from '../components/ScheduleWeather'
 import { carbonOn, movesOn } from '../lib/moves'
 import { Stripboard } from './Stripboard'
 
@@ -113,6 +114,7 @@ export function ScheduleSection({ projectId }: { projectId: string }) {
                 <Day titleId="day-unscheduled" title="Not scheduled yet" scenes={schedule.data.unscheduled} dated={false} projectId={projectId} />
               )}
               <CastDays schedule={schedule.data} />
+              {schedule.data.days.length > 0 && <ScheduleWeather projectId={projectId} />}
             </>
           )}
         </div>

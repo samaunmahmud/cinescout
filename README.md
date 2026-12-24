@@ -112,6 +112,7 @@ These are counted from the repository or measured in live runs. Nothing is estim
 | 🚚 | **Unit base and moves** | Car parks for the trucks, drive times between venues on the same day |
 | 🌍 | **What the moves cost the air** | Every company move carries its CO₂e, worked out from the published UK government factors and the road distance — the travel line most carbon reports leave at zero |
 | 🌉 | **Will the trucks fit?** | The drive times come from a car profile, so every company move is checked against the unit's own vehicles: height, width and weight limits along the route, with what blocks the grip truck named. A limit it cannot read is reported, never dropped, and a road nobody has surveyed is "not known", never "clear" |
+| 🌧️ | **Will the schedule survive the weather?** | Every exterior day is scored against fifteen years of archive for the same calendar window at that venue, and the schedule's losses come out as an exact Poisson-binomial distribution rather than an average nobody can plan against: how often you lose none, how often you blow through the contingency, and the contingency that is enough four times in five. A climatology, not a forecast, and it says so on its face. Days with a cover set cost nothing; days counted as exterior only because the setting could not be read are shown as assumptions |
 | ✉️ | **Outreach** | AI drafts the email to the owner, tracks sent and replied, flags follow-ups |
 | 📅 | **Schedule and call sheet** | Shoot days, clashes, day-out-of-days, a printable call sheet with a share link |
 | 💷 | **Budget and shot list** | Costs by category against a total, shots with size, camera bearing and time |
@@ -486,6 +487,11 @@ More on the schema and the entity relationships in [docs/architecture.md](docs/a
   not that the road is clear — and it says so rather than passing it. Temporary closures, and arch bridges whose signed
   height applies only over a marked width, are beyond it. The driver still reads the signs.
   [docs/clearance.md](docs/clearance.md) sets out every rule and where it comes from.
+- **The weather risk is a climatology, not a forecast.** It is what those weeks are usually like at those places,
+  which is useful while the schedule is being written and worthless the week before the shoot. It counts rain and
+  wind, not heat, fog or light. Fifteen years of record is a backward-looking estimate on a distribution that is
+  moving. [docs/schedule-risk.md](docs/schedule-risk.md) sets out how each number is reached and what was checked
+  against what.
 
 <p align="center">
   Built by Samaun Mahmud · Computer Science (AI), Brunel University London
