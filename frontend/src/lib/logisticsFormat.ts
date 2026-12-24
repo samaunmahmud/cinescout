@@ -2,7 +2,7 @@
 // ("2026-09-28T06:49:00-04:00"), and a crew needs the venue's clock, not the viewer's: so the clock time is
 // read straight from the string and never converted to the browser's zone.
 
-import type { TimeWindow } from '../api/types'
+import type { LocalWindow, TimeWindow } from '../api/types'
 
 /**
  * "06:49" for a time on `day` (yyyy-mm-dd); "24:00" for the midnight that ends it, and "+1d" on any other time
@@ -18,6 +18,39 @@ export function localTime(iso: string, day: string): string {
 /** "18:07–19:00" */
 export function timeWindow(window: TimeWindow, day: string): string {
   return `${localTime(window.start, day)}–${localTime(window.end, day)}`
+}
+
+/**
+ * "08:00" for a wall-clock time on a shoot day ("08:00", "08:00:00" or "08:15:30" from the server).
+ * The last instant of the day, which a local time cannot hold as midnight, reads as "24:00".
+ */
+export function wallTime(time: string): string {
+  return time.startsWith('23:59:59') ? '24:00' : time.slice(0, 5)
+}
+
+/** "08:00–13:00" for a stretch of one shoot day. */
+export function wallWindow(window: LocalWindow): string {
+  return `${wallTime(window.start)}–${wallTime(window.end)}`
+}
+
+/** "2 h 30 min", "45 min" or "none". */
+export function formatSpan(minutes: number): string {
+  if (minutes <= 0) return 'none'
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h === 0) return `${m} min`
+  return m === 0 ? `${h} h` : `${h} h ${m} min`
+}
+
+/** The minutes between two wall-clock times on the same day; the end of the day counts as midnight. */
+export function wallMinutes(window: LocalWindow): number {
+  return Math.round(toMinutes(window.end) - toMinutes(window.start))
+}
+
+function toMinutes(time: string): number {
+  if (time.startsWith('23:59:59')) return 1440
+  const [h, m] = time.split(':')
+  return Number(h) * 60 + Number(m)
 }
 
 /** "11 h 53 min", "24 h" or "0 min". */

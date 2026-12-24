@@ -197,6 +197,51 @@ export function logisticsReport(overrides: Partial<LogisticsReport> = {}): Logis
         { kind: 'PARKING', name: null, distanceMeters: 240, latitude: null, longitude: null },
       ],
     },
+    quietHours: {
+      status: 'OK',
+      message: null,
+      minQuietMinutes: 15,
+      days: [
+        {
+          date: '2026-09-28',
+          dayShape: 'WEEKDAY',
+          shootWindow: { start: '07:00', end: '19:00' },
+          shootWindowAssumed: false,
+          sources: [
+            {
+              kind: 'MAJOR_ROAD',
+              name: 'Atlantic Avenue',
+              distanceMeters: 120,
+              windows: [{ start: '07:00', end: '19:00' }],
+              allDay: true,
+              assumed: true,
+              basis: 'No daily rhythm assumed: it could be heard at any hour.',
+            },
+          ],
+          quiet: [],
+          coveredMinutes: 720,
+        },
+        {
+          date: '2026-09-29',
+          dayShape: 'SUNDAY',
+          shootWindow: { start: '08:00', end: '18:00' },
+          shootWindowAssumed: true,
+          sources: [
+            {
+              kind: 'CONSTRUCTION',
+              name: 'Site hoarding',
+              distanceMeters: 90,
+              windows: [],
+              allDay: false,
+              assumed: true,
+              basis: 'No noisy building work is permitted on a Sunday under the hours councils publish.',
+            },
+          ],
+          quiet: [{ start: '08:00', end: '18:00' }],
+          coveredMinutes: 0,
+        },
+      ],
+    },
     unitBase: {
       status: 'OK',
       message: null,

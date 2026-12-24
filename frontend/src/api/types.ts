@@ -823,6 +823,51 @@ export interface UnitBase {
   sites: UnitBaseSite[]
 }
 
+/** A stretch of a shoot day in the venue's local time, as "HH:MM:SS" wall-clock times. */
+export interface LocalWindow {
+  start: string
+  end: string
+}
+
+/** One nearby source and when it is expected to be heard inside the shoot window. */
+export interface NoiseSourceDay {
+  /** The {@link PlaceKind} name, e.g. "CONSTRUCTION". */
+  kind: PlaceKind
+  name: string | null
+  distanceMeters: number
+  /** Empty when the source is expected to be silent, or its hours fall outside the shoot window. */
+  windows: LocalWindow[]
+  /** No daily rhythm is known for this kind, so it could be heard at any hour. */
+  allDay: boolean
+  /** The hours are a convention or a guess rather than something the data says. */
+  assumed: boolean
+  /** Why these hours, in one sentence. */
+  basis: string
+}
+
+export type DayShape = 'WEEKDAY' | 'SATURDAY' | 'SUNDAY' | 'BANK_HOLIDAY'
+
+/** One shoot day's answer to "will it be quiet when we are shooting?". */
+export interface NoiseDay {
+  date: string
+  dayShape: DayShape
+  shootWindow: LocalWindow
+  /** The scene has no call and wrap time, so a default working day was used. */
+  shootWindowAssumed: boolean
+  sources: NoiseSourceDay[]
+  /** Stretches with no expected source at all, longest first. */
+  quiet: LocalWindow[]
+  coveredMinutes: number
+}
+
+export interface QuietHours {
+  status: SectionStatus
+  message: string | null
+  /** The shortest gap counted as a quiet window. */
+  minQuietMinutes: number
+  days: NoiseDay[]
+}
+
 export interface LogisticsReport {
   version: number
   generatedAt: string
@@ -843,6 +888,8 @@ export interface LogisticsReport {
     /** The nearest few of each kind, grouped by kind. */
     nearbyServices: NearbyService[]
   }
+  /** Missing in reports made before quiet hours were worked out. */
+  quietHours?: QuietHours | null
   /** Missing in reports made before unit bases were looked up. */
   unitBase?: UnitBase | null
   notes: string[]

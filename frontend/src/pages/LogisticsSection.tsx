@@ -2,12 +2,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { queryKeys } from '../api/queryKeys'
 import type {
+  DayShape,
   Location,
   LogisticsReport,
+  NoiseDay,
   NoiseLevel,
   PlaceKind,
   SceneLight,
   SectionStatus,
+  QuietHours,
   SolarDay,
   UnitBase,
   UnitBaseSite,
@@ -15,11 +18,20 @@ import type {
   WeatherDay,
 } from '../api/types'
 import { useSession } from '../auth/context'
-import { CloudSun, Sun, Sunset, Trees, Truck, type LucideIcon } from 'lucide-react'
+import { CloudSun, Ear, Sun, Sunset, Trees, Truck, type LucideIcon } from 'lucide-react'
 import { EmptyState, Section } from '../components/surfaces'
 import { Badge, Button, ErrorAlert, Spinner } from '../components/ui'
 import { formatDate, formatShootWindow } from '../lib/format'
-import { formatDaylight, formatDistance, localTime, temperatureRange, timeWindow } from '../lib/logisticsFormat'
+import {
+  formatDaylight,
+  formatDistance,
+  formatSpan,
+  localTime,
+  temperatureRange,
+  timeWindow,
+  wallMinutes,
+  wallWindow,
+} from '../lib/logisticsFormat'
 import { useCanEdit } from '../components/projectRole'
 
 /** The report shape this page understands (LogisticsReport.VERSION on the server). */
@@ -134,6 +146,7 @@ function Report({ report }: { report: LogisticsReport }) {
       <Light solar={report.solar} />
       <Weather weather={report.weather} />
       <Surroundings environment={report.environment} />
+      <QuietWindows quietHours={report.quietHours} />
       <UnitBaseSites unitBase={report.unitBase} />
       {report.attribution.length > 0 && (
         <footer className="text-xs text-subtle">
@@ -146,7 +159,13 @@ function Report({ report }: { report: LogisticsReport }) {
   )
 }
 
-const panelIcons: Record<string, LucideIcon> = { Light: Sunset, Weather: CloudSun, Surroundings: Trees, 'Unit base': Truck }
+const panelIcons: Record<string, LucideIcon> = {
+  Light: Sunset,
+  Weather: CloudSun,
+  Surroundings: Trees,
+  'Quiet windows': Ear,
+  'Unit base': Truck,
+}
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   const Icon = panelIcons[title]
@@ -334,6 +353,118 @@ function Surroundings({ environment }: { environment: LogisticsReport['environme
 const areaFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
 
 /** How big a site is, where the map says: its spaces, else its outline rounded to 100 m². */
+const dayShapeLabels: Record<DayShape, string> = {
+  WEEKDAY: 'Weekday',
+  SATURDAY: 'Saturday',
+  SUNDAY: 'Sunday',
+  BANK_HOLIDAY: 'Bank holiday',
+}
+
+/**
+ * When the nearby sources are expected to be heard on each shoot day, and what is left for dialogue.
+ *
+ * The hours are assumptions about each kind of source, not measurements at the venue, so the panel says that
+ * plainly and shows the reasoning behind every source it lists.
+ */
+function QuietWindows({ quietHours }: { quietHours: QuietHours | null | undefined }) {
+  if (!quietHours) {
+    return (
+      <Panel title="Quiet windows">
+        <p className="text-sm text-muted">
+          This report was made before CineScout worked out quiet windows. Refresh it to see them.
+        </p>
+      </Panel>
+    )
+  }
+  return (
+    <Panel title="Quiet windows">
+      <p className="text-sm text-muted">
+        When the sources nearby are likely to be heard during the shooting day, and the stretches of{' '}
+        {formatSpan(quietHours.minQuietMinutes)} or more with none of them. These are the usual hours for each kind of
+        source, not a measurement here: listen on the recce before you plan a dialogue scene around them.
+      </p>
+      <SectionMessage status={quietHours.status} message={quietHours.message} />
+      {quietHours.status === 'OK' && quietHours.days.length === 0 && (
+        <p className="text-sm text-muted">No shoot days to work out.</p>
+      )}
+      {quietHours.days.length > 0 && (
+        <ol aria-label="Quiet windows by day" className="space-y-4">
+          {quietHours.days.map((day) => (
+            <QuietDay key={day.date} day={day} />
+          ))}
+        </ol>
+      )}
+    </Panel>
+  )
+}
+
+function QuietDay({ day }: { day: NoiseDay }) {
+  const heard = day.sources.filter((source) => source.windows.length > 0 || source.allDay)
+  const silent = day.sources.filter((source) => source.windows.length === 0 && !source.allDay)
+  const shootMinutes = wallMinutes(day.shootWindow)
+  return (
+    <li className="space-y-2 rounded-md border border-line-soft px-4 py-3">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <h4 className="font-medium text-ink">{formatDate(day.date)}</h4>
+        <span className="text-xs uppercase tracking-wide text-subtle">{dayShapeLabels[day.dayShape]}</span>
+        <span className="text-sm text-muted">
+          shooting {wallWindow(day.shootWindow)}
+          {day.shootWindowAssumed && ' (assumed)'}
+        </span>
+      </div>
+
+      {day.quiet.length > 0 ? (
+        <p className="text-sm text-ink">
+          <Badge tone="green">Clear</Badge>{' '}
+          <span className="sr-only">Quiet windows: </span>
+          {day.quiet.map((window) => `${wallWindow(window)} (${formatSpan(wallMinutes(window))})`).join(', ')}
+        </p>
+      ) : (
+        <p className="text-sm text-ink">
+          <Badge tone="red">No clear window</Badge>{' '}
+          Something is expected throughout the shooting day. Plan for ADR, or move the dialogue to another location.
+        </p>
+      )}
+
+      {heard.length > 0 && (
+        <ul aria-label={`Expected during ${formatDate(day.date)}`} className="space-y-1 text-sm">
+          {heard.map((source, i) => (
+            <li key={`${source.kind}-${source.distanceMeters}-${i}`} className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-medium text-ink">{source.name ?? placeLabels[source.kind]}</span>
+              <span className="text-muted">
+                {[
+                  source.name ? placeLabels[source.kind] : null,
+                  formatDistance(source.distanceMeters),
+                  source.allDay ? 'any hour' : source.windows.map(wallWindow).join(', '),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+              {source.assumed && (
+                <span className="text-xs text-subtle" title={source.basis}>
+                  assumed
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {silent.length > 0 && (
+        <p className="text-sm text-muted">
+          Not expected today: {silent.map((source) => source.name ?? placeLabels[source.kind]).join(', ')}.
+        </p>
+      )}
+
+      {day.coveredMinutes > 0 && (
+        <p className="text-xs text-subtle">
+          {formatSpan(day.coveredMinutes)} of the {formatSpan(shootMinutes)} shooting day has a source expected.
+        </p>
+      )}
+    </li>
+  )
+}
+
 function siteSize(site: UnitBaseSite): string | null {
   if (site.capacity != null) return `${site.capacity} ${site.capacity === 1 ? 'space' : 'spaces'}`
   if (site.areaSquareMeters != null) return `about ${areaFormat.format(Math.max(100, Math.round(site.areaSquareMeters / 100) * 100))} m²`
