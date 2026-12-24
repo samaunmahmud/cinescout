@@ -1074,10 +1074,26 @@ export interface PublicCallSheet {
 
 /** Company moves: on days with several venues, the drive from each to the next. */
 export interface Moves {
-  days: { date: string; moves: Move[] }[]
+  days: { date: string; moves: Move[]; carbon: MoveCarbon | null }[]
   /** Moves longer than this are flagged tooLong. */
   warnAfterMinutes: number
   attribution: string
+  /** What the whole schedule's moves cost the air, or null if none could be worked out. */
+  carbon: MoveCarbon | null
+}
+
+/**
+ * The travel line of a carbon report: the one most tools leave at zero. Worked out from the road
+ * distance and the UK government's published conversion factors.
+ */
+export interface MoveCarbon {
+  kilograms: number
+  kilometres: number
+  /** What was assumed to be moving, e.g. "4 cars and 2 vans". Always shown: it is the only guess in the sum. */
+  convoy: string
+  /** kg CO2e the same journey would save with electric cars. */
+  savingIfElectric: number
+  text: string
 }
 
 export interface Move {
@@ -1094,6 +1110,8 @@ export interface Move {
   tooLong: boolean
   /** "Starlite Diner to Neon Spoon Cafe: 21 min, 7.8 km by road". */
   text: string
+  /** What this move costs the air, or null when there is no distance to work it from. */
+  carbon: MoveCarbon | null
 }
 
 /** Where a spot is, in words. */

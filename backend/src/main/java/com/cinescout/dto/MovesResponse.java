@@ -10,10 +10,28 @@ import java.util.UUID;
  *
  * @param warnAfterMinutes a move longer than this is flagged {@code long}
  * @param attribution      the routing data's credit, to show with the times
+ * @param carbon           what the whole schedule's moves cost the air, or null if none could be worked out
  */
-public record MovesResponse(List<Day> days, int warnAfterMinutes, String attribution) {
+public record MovesResponse(List<Day> days, int warnAfterMinutes, String attribution, Carbon carbon) {
 
-    public record Day(LocalDate date, List<Move> moves) {
+    /**
+     * @param date   the shoot day
+     * @param moves  the drives, in the day's order
+     * @param carbon what the day's moves cost the air, or null if none could be worked out
+     */
+    public record Day(LocalDate date, List<Move> moves, Carbon carbon) {
+    }
+
+    /**
+     * The travel line of a carbon report: the one most tools leave at zero.
+     *
+     * @param kilograms   kg CO2e for the convoy over these kilometres
+     * @param kilometres  what it was worked out from
+     * @param convoy      what was assumed to be moving, in words
+     * @param savingIfElectric kg CO2e the same journey would save with electric cars
+     * @param text        the figure in a sentence, for a call sheet
+     */
+    public record Carbon(double kilograms, double kilometres, String convoy, double savingIfElectric, String text) {
     }
 
     public enum Status {
@@ -36,6 +54,6 @@ public record MovesResponse(List<Day> days, int warnAfterMinutes, String attribu
      * @param text       the move in words: "Starlite Diner to Neon Spoon Cafe: 21 min, 7.8 km by road"
      */
     public record Move(UUID fromLocationId, String fromName, UUID fromSceneId, UUID toLocationId, String toName, UUID toSceneId,
-                       Status status, Integer minutes, Double kilometres, boolean tooLong, String text) {
+                       Status status, Integer minutes, Double kilometres, boolean tooLong, String text, Carbon carbon) {
     }
 }

@@ -5,6 +5,7 @@ import com.cinescout.domain.LocationStatus;
 import com.cinescout.domain.ProjectRole;
 import com.cinescout.domain.Scene;
 import com.cinescout.dto.MovesResponse;
+import com.cinescout.logistics.carbon.CompanyMoveCarbon;
 import com.cinescout.dto.MovesResponse.Move;
 import com.cinescout.dto.MovesResponse.Status;
 import com.cinescout.logistics.GeoPoint;
@@ -33,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -204,8 +206,28 @@ public class MovesService {
         for (Leg leg : legs) {
             byDay.computeIfAbsent(leg.date, d -> new ArrayList<>()).add(move(leg));
         }
-        List<MovesResponse.Day> days = byDay.entrySet().stream().map(e -> new MovesResponse.Day(e.getKey(), e.getValue())).toList();
-        return new MovesResponse(days, (int) warnAfter.toMinutes(), router.attribution());
+        List<MovesResponse.Day> days = byDay.entrySet().stream()
+                .map(e -> new MovesResponse.Day(e.getKey(), e.getValue(), carbonOf(e.getValue())))
+                .toList();
+        List<Move> everyMove = days.stream().flatMap(day -> day.moves().stream()).toList();
+        return new MovesResponse(days, (int) warnAfter.toMinutes(), router.attribution(), carbonOf(everyMove));
+    }
+
+    /**
+     * The travel line for a set of moves, left out altogether when none of them has a distance.
+     * An empty figure says more honestly that nothing is known than a confident nought does.
+     */
+    private static MovesResponse.Carbon carbonOf(List<Move> moves) {
+        List<Double> distances = moves.stream().map(Move::kilometres).filter(Objects::nonNull).toList();
+        if (distances.isEmpty()) {
+            return null;
+        }
+        return carbon(CompanyMoveCarbon.total(distances, CompanyMoveCarbon.DEFAULT));
+    }
+
+    private static MovesResponse.Carbon carbon(CompanyMoveCarbon.Move worked) {
+        return new MovesResponse.Carbon(worked.kilograms(), worked.kilometres(), worked.convoy().describe(),
+                worked.savingIfElectric(), worked.summary());
     }
 
     private Move move(Leg leg) {
@@ -218,13 +240,15 @@ public class MovesService {
                 default -> "the routing service could not be reached; try again later";
             };
             return new Move(leg.from.getId(), leg.from.getName(), leg.fromScene.getId(), leg.to.getId(), leg.to.getName(), leg.toScene.getId(),
-                    leg.status, null, null, false, between + ": " + why);
+                    leg.status, null, null, false, between + ": " + why, null);
         }
         int minutes = (int) Math.ceil(leg.route.durationSeconds() / 60);
         double kilometres = Math.round(leg.route.distanceMeters() / 100) / 10.0;
         boolean tooLong = minutes > warnAfter.toMinutes();
         return new Move(leg.from.getId(), leg.from.getName(), leg.fromScene.getId(), leg.to.getId(), leg.to.getName(), leg.toScene.getId(),
-                Status.OK, minutes, kilometres, tooLong, String.format(Locale.ROOT, "%s: %s, %.1f km by road", between, duration(minutes), kilometres));
+                Status.OK, minutes, kilometres, tooLong,
+                String.format(Locale.ROOT, "%s: %s, %.1f km by road", between, duration(minutes), kilometres),
+                carbon(CompanyMoveCarbon.move(kilometres, CompanyMoveCarbon.DEFAULT)));
     }
 
     /** "21 min", "1 h 05 min". */

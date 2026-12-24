@@ -86,7 +86,7 @@ These are counted from the repository or measured in live runs. Nothing is estim
 | | |
 |---|---|
 | **840** | backend tests (JUnit 5, Mockito, WireMock, Testcontainers); 2 live smoke tests are skipped by default |
-| **306** | web app tests (Vitest, Testing Library) |
+| **332** | web app tests (Vitest, Testing Library) |
 | **133** | HTTP endpoints across 36 controllers |
 | **30** | Flyway migrations; Hibernate only validates the schema |
 | **36** | film offices in the permit guide: all 33 London boroughs, plus New York City, Los Angeles and Paris |
@@ -110,6 +110,7 @@ These are counted from the repository or measured in live runs. Nothing is estim
 | 🌧️ | **Weather and plan B** | Forecasts with a fallback provider, daily weather watch alerts, up to five cover sets per scene |
 | 🔊 | **Noise and services** | Noise risk against the scene's needs, nearest hospital, food, toilets and parking |
 | 🚚 | **Unit base and moves** | Car parks for the trucks, drive times between venues on the same day |
+| 🌍 | **What the moves cost the air** | Every company move carries its CO₂e, worked out from the published UK government factors and the road distance — the travel line most carbon reports leave at zero |
 | ✉️ | **Outreach** | AI drafts the email to the owner, tracks sent and replied, flags follow-ups |
 | 📅 | **Schedule and call sheet** | Shoot days, clashes, day-out-of-days, a printable call sheet with a share link |
 | 💷 | **Budget and shot list** | Costs by category against a total, shots with size, camera bearing and time |
@@ -475,6 +476,10 @@ More on the schema and the entity relationships in [docs/architecture.md](docs/a
 - **Permit guidance covers London, New York City, Los Angeles and Paris only.** The rest of the UK gets a pointer to
   the local council. It is guidance, not legal advice.
 - **Rate limits live in memory.** A restart forgets them, and each instance counts on its own.
+- **The carbon figure is the travel line, not a footprint.** It covers company moves with cars and vans, at the convoy
+  you set, and says which one it used. It does not model trucks — the published HGV factors are per tonne-kilometre and
+  turn on how laden the vehicle is — and it cannot see the crew's journeys from home, which are usually larger still.
+  [docs/carbon.md](docs/carbon.md) has every factor with its source.
 
 <p align="center">
   Built by Samaun Mahmud · Computer Science (AI), Brunel University London

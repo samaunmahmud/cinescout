@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { Move, Moves } from '../api/types'
+import type { Move, MoveCarbon, Moves } from '../api/types'
 import { fakeServer, json, problem } from '../test/fakeServer'
 import { ada, logIn, pageOf, project, schedule } from '../test/fixtures'
 import { renderApp } from '../test/renderApp'
@@ -18,7 +18,20 @@ function move(overrides: Partial<Move> = {}): Move {
     kilometres: 7.8,
     tooLong: false,
     text: 'Tom’s Diner to Sky Bar: 21 min, 7.8 km by road',
+    carbon: carbon(7.8),
     ...overrides,
+  }
+}
+
+/** The published 2026 factors over this distance, for 4 cars and 2 vans. */
+function carbon(kilometres: number): MoveCarbon {
+  const kilograms = kilometres * (4 * 0.16591 + 2 * 0.25612)
+  return {
+    kilograms,
+    kilometres,
+    convoy: '4 cars and 2 vans',
+    savingIfElectric: kilometres * 4 * (0.16591 - 0.02951),
+    text: `${kilometres} km with 4 cars and 2 vans: ${Math.round(kilograms)} kg CO2e`,
   }
 }
 
@@ -29,13 +42,19 @@ const moves: Moves = {
       moves: [
         move(),
         move({ fromLocationId: 'l2', fromName: 'Sky Bar', toLocationId: 'l3', toName: 'Brighton Pier', minutes: 95, kilometres: 88.4, tooLong: true,
-          text: 'Sky Bar to Brighton Pier: 1 h 35 min, 88.4 km by road' }),
+          text: 'Sky Bar to Brighton Pier: 1 h 35 min, 88.4 km by road', carbon: carbon(88.4) }),
       ],
+      carbon: carbon(96.2),
     },
-    { date: '2026-10-13', moves: [move({ status: 'UNPLACED', minutes: null, kilometres: null, text: 'Tom’s Diner to Sky Bar: set both venues’ pins to work out the drive' })] },
+    {
+      date: '2026-10-13',
+      moves: [move({ status: 'UNPLACED', minutes: null, kilometres: null, carbon: null, text: 'Tom’s Diner to Sky Bar: set both venues’ pins to work out the drive' })],
+      carbon: null,
+    },
   ],
   warnAfterMinutes: 60,
   attribution: 'Routing by OSRM, map data © OpenStreetMap contributors (ODbL)',
+  carbon: carbon(96.2),
 }
 
 const base = {
@@ -79,5 +98,28 @@ describe('company moves', () => {
     renderApp('/call-sheet/tok')
 
     expect(await screen.findByText('Tom’s Diner to Sky Bar: 21 min, 7.8 km by road')).toBeInTheDocument()
+  })
+
+  it('says what the day’s moves cost the air, and which convoy that assumes', async () => {
+    fakeServer(base)
+    renderApp('/projects/p1?tab=schedule')
+    await logIn()
+
+    const day = within(await screen.findByRole('region', { name: /Monday.*October.*2026/ }))
+
+    // 96.2 km for 4 cars and 2 vans at the published factors is about 113 kg.
+    expect(await day.findByText(/113 kg CO/)).toBeInTheDocument()
+    expect(day.getByText(/assuming 4 cars and 2 vans/)).toBeInTheDocument()
+    expect(day.getByText(/less with electric cars/)).toBeInTheDocument()
+  })
+
+  it('claims nothing for a day whose moves could not be worked out', async () => {
+    fakeServer(base)
+    renderApp('/projects/p1?tab=schedule')
+    await logIn()
+
+    const later = within(await screen.findByRole('region', { name: 'Company moves on later shoot days' }))
+    expect(await later.findByText(/set both venues’ pins/)).toBeInTheDocument()
+    expect(later.queryByText(/kg CO/)).not.toBeInTheDocument()
   })
 })
