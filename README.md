@@ -111,6 +111,7 @@ These are counted from the repository or measured in live runs. Nothing is estim
 | 🔊 | **Noise and services** | Noise risk against the scene's needs, nearest hospital, food, toilets and parking |
 | 🚚 | **Unit base and moves** | Car parks for the trucks, drive times between venues on the same day |
 | 🌍 | **What the moves cost the air** | Every company move carries its CO₂e, worked out from the published UK government factors and the road distance — the travel line most carbon reports leave at zero |
+| 🌉 | **Will the trucks fit?** | The drive times come from a car profile, so every company move is checked against the unit's own vehicles: height, width and weight limits along the route, with what blocks the grip truck named. A limit it cannot read is reported, never dropped, and a road nobody has surveyed is "not known", never "clear" |
 | ✉️ | **Outreach** | AI drafts the email to the owner, tracks sent and replied, flags follow-ups |
 | 📅 | **Schedule and call sheet** | Shoot days, clashes, day-out-of-days, a printable call sheet with a share link |
 | 💷 | **Budget and shot list** | Costs by category against a total, shots with size, camera bearing and time |
@@ -480,6 +481,11 @@ More on the schema and the entity relationships in [docs/architecture.md](docs/a
   you set, and says which one it used. It does not model trucks — the published HGV factors are per tonne-kilometre and
   turn on how laden the vehicle is — and it cannot see the crew's journeys from home, which are usually larger still.
   [docs/carbon.md](docs/carbon.md) has every factor with its source.
+- **The clearance check is not a truck sat-nav.** It says a company move is blocked; it does not route around it. It
+  sees only restrictions somebody has mapped in OpenStreetMap, so an empty result means nobody has surveyed that road,
+  not that the road is clear — and it says so rather than passing it. Temporary closures, and arch bridges whose signed
+  height applies only over a marked width, are beyond it. The driver still reads the signs.
+  [docs/clearance.md](docs/clearance.md) sets out every rule and where it comes from.
 
 <p align="center">
   Built by Samaun Mahmud · Computer Science (AI), Brunel University London
