@@ -1,5 +1,6 @@
 import { Car, Leaf, TriangleAlert } from 'lucide-react'
 import type { Move, MoveCarbon } from '../api/types'
+import { TruckClearance } from './TruckClearance'
 
 /**
  * A shoot day's company moves, in order: the drive from each venue to the next. A move longer than the project's
@@ -31,6 +32,7 @@ export function CompanyMoves({
               {move.tooLong && '! '}
               {move.text}
               {move.tooLong && ` (over ${warnAfterMinutes} min)`}
+              {move.clearance && <TruckClearance clearance={move.clearance} sheet />}
             </li>
           ))}
         </ul>
@@ -55,6 +57,7 @@ export function CompanyMoves({
             <span>
               {move.text}
               {move.tooLong && ` (over ${warnAfterMinutes} min)`}
+              {move.clearance && <TruckClearance clearance={move.clearance} />}
             </span>
           </li>
         ))}

@@ -1112,6 +1112,43 @@ export interface Move {
   text: string
   /** What this move costs the air, or null when there is no distance to work it from. */
   carbon: MoveCarbon | null
+  /** Whether the unit's vehicles fit along the drive, or null when the move was not checked. */
+  clearance: MoveClearance | null
+}
+
+/**
+ * Whether the unit's vehicles fit along a move.
+ *
+ * The drive itself is worked out with a car profile, which knows nothing about a four-metre grip
+ * truck, so this is the check the app owes its own routing.
+ *
+ * `found: 0` means nobody has surveyed the road, not that it is clear — which is why an unchecked
+ * move is `null` and an empty one is `UNKNOWN`, never `CLEAR`.
+ */
+export interface MoveClearance {
+  verdict: 'BLOCKED' | 'TIGHT' | 'UNKNOWN' | 'CLEAR'
+  /** How many limits are recorded along the route. */
+  found: number
+  /** How many of them somebody has to go and look at. */
+  toCheck: number
+  /** Worst first. */
+  limits: MoveLimit[]
+  text: string
+}
+
+export interface MoveLimit {
+  sort: 'HEIGHT' | 'WIDTH' | 'WEIGHT'
+  verdict: 'BLOCKED' | 'TIGHT' | 'UNKNOWN' | 'CLEAR'
+  road: string | null
+  /** Metres for height and width, tonnes for weight; null when the tag carries no figure. */
+  limit: number | null
+  /** The tag's own text, so an unreadable one can be looked up and fixed in OpenStreetMap. */
+  raw: string
+  /** True when this is the structure's clearance rather than a posted sign. */
+  physical: boolean
+  latitude: number
+  longitude: number
+  text: string
 }
 
 /** Where a spot is, in words. */
