@@ -2,6 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { queryKeys } from '../api/queryKeys'
 import type {
+  Aerial,
+  AerialDay,
+  FlyingVerdict,
   Location,
   LogisticsReport,
   NoiseLevel,
@@ -15,11 +18,20 @@ import type {
   WeatherDay,
 } from '../api/types'
 import { useSession } from '../auth/context'
-import { CloudSun, Sun, Sunset, Trees, Truck, type LucideIcon } from 'lucide-react'
+import { CloudSun, Plane, Sun, Sunset, Trees, Truck, type LucideIcon } from 'lucide-react'
 import { EmptyState, Section } from '../components/surfaces'
 import { Badge, Button, ErrorAlert, Spinner } from '../components/ui'
 import { formatDate, formatShootWindow } from '../lib/format'
-import { formatDaylight, formatDistance, localTime, temperatureRange, timeWindow } from '../lib/logisticsFormat'
+import {
+  clockTime,
+  formatDaylight,
+  formatDistance,
+  hourWindow,
+  localTime,
+  temperatureRange,
+  timeWindow,
+  windLimit,
+} from '../lib/logisticsFormat'
 import { useCanEdit } from '../components/projectRole'
 
 /** The report shape this page understands (LogisticsReport.VERSION on the server). */
@@ -135,6 +147,7 @@ function Report({ report }: { report: LogisticsReport }) {
       <Weather weather={report.weather} />
       <Surroundings environment={report.environment} />
       <UnitBaseSites unitBase={report.unitBase} />
+      <AerialUnit aerial={report.aerial} />
       {report.attribution.length > 0 && (
         <footer className="text-xs text-subtle">
           {report.attribution.map((credit) => (
@@ -146,7 +159,13 @@ function Report({ report }: { report: LogisticsReport }) {
   )
 }
 
-const panelIcons: Record<string, LucideIcon> = { Light: Sunset, Weather: CloudSun, Surroundings: Trees, 'Unit base': Truck }
+const panelIcons: Record<string, LucideIcon> = {
+  Light: Sunset,
+  Weather: CloudSun,
+  Surroundings: Trees,
+  'Unit base': Truck,
+  'Aerial unit': Plane,
+}
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   const Icon = panelIcons[title]
@@ -387,4 +406,110 @@ function UnitBaseSites({ unitBase }: { unitBase: UnitBase | null | undefined }) 
       )}
     </Panel>
   )
+}
+
+const verdictTones: Record<FlyingVerdict, 'green' | 'cue' | 'red'> = { FLYABLE: 'green', MARGINAL: 'cue', GROUNDED: 'red' }
+const verdictLabels: Record<FlyingVerdict, string> = { FLYABLE: 'Flyable', MARGINAL: 'Marginal', GROUNDED: 'Grounded' }
+
+/** The windows of a day, flyable ones first, as "09:00\u201311:00" with what they are worth. */
+function AerialWindows({ day }: { day: AerialDay }) {
+  if (day.windows.length === 0) return null
+  return (
+    <ul aria-label={`Flying windows on ${formatDate(day.date)}`} className="flex flex-wrap gap-2">
+      {day.windows.map((window) => (
+        <li key={`${window.from}-${window.to}`}>
+          <Badge tone={verdictTones[window.verdict]}>
+            {hourWindow(window.from, window.to)} · {verdictLabels[window.verdict]}
+          </Badge>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * Whether the aerial unit can fly the shot. The wind a crew reads off a weather app is the 10-metre wind; the
+ * aircraft holding a shot a hundred metres up is in a stronger one, so both are shown side by side, hour by hour.
+ */
+function AerialUnit({ aerial }: { aerial: Aerial | null | undefined }) {
+  if (!aerial) return null
+  const flownAt = `${aerial.heightMeters} m`
+  return (
+    <Panel title="Aerial unit">
+      <p className="text-sm text-muted">
+        {aerial.aircraft ? `${aerial.aircraft}, flown at ${flownAt}` : `Flown at ${flownAt}`}. Its published limits are{' '}
+        {windLimit(aerial.inFlightLimitKmh)} in flight and {windLimit(aerial.takeoffLimitKmh)} to take off and land.
+      </p>
+      <SectionMessage status={aerial.status} message={aerial.message} />
+      {aerial.aboveOpenCategoryCeiling && (
+        <p className="rounded-md border border-cue bg-cue-wash px-4 py-3 text-sm text-cue-ink">
+          {flownAt} is above the Open Category&rsquo;s 120 m (400 ft) ceiling, so this shot needs an operational
+          authorisation from the CAA.
+        </p>
+      )}
+      {aerial.days.length > 0 && (
+        <ul className="divide-y divide-line-soft">
+          {aerial.days.map((day) => (
+            <li key={day.date} aria-label={formatDate(day.date)} className="space-y-2 py-3 first:pt-0 last:pb-0">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-medium">{formatDate(day.date)}</span>
+                {day.verdict && <Badge tone={verdictTones[day.verdict]}>{verdictLabels[day.verdict]}</Badge>}
+                <span className="text-sm text-muted">{day.summary}</span>
+              </div>
+              <AerialWindows day={day} />
+              {day.hours.length > 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[30rem] text-left text-sm">
+                    <caption className="sr-only">
+                      Wind by the hour on {formatDate(day.date)}, at 10 m and at the {flownAt} the shot is flown at
+                    </caption>
+                    <thead className="text-xs text-subtle">
+                      <tr>
+                        <th scope="col" className="py-1 pr-4 font-medium">Hour</th>
+                        <th scope="col" className="py-1 pr-4 font-medium">At 10 m</th>
+                        <th scope="col" className="py-1 pr-4 font-medium">At {flownAt}</th>
+                        <th scope="col" className="py-1 pr-4 font-medium">Gusts at {flownAt}</th>
+                        <th scope="col" className="py-1 font-medium">Verdict</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line-soft">
+                      {day.hours.map((hour) => (
+                        <tr key={hour.time}>
+                          <th scope="row" className="py-1 pr-4 font-medium whitespace-nowrap">{clockTime(hour.time)}</th>
+                          <td className="py-1 pr-4 text-muted">{speed(hour.speed10mKmh)}</td>
+                          <td className="py-1 pr-4">{speed(hour.speedAtHeightKmh)}</td>
+                          <td className="py-1 pr-4 text-muted">{speed(hour.gustAtHeightKmh)}</td>
+                          <td className="py-1">
+                            {hour.verdict ? (
+                              <span title={hour.reason}>
+                                <Badge tone={verdictTones[hour.verdict]}>{verdictLabels[hour.verdict]}</Badge>
+                              </span>
+                            ) : (
+                              <span className="text-muted" title={hour.reason}>Not forecast</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {aerial.caveats.length > 0 && (
+        <ul aria-label="What these figures are and are not" className="list-inside list-disc space-y-1 text-xs text-subtle">
+          {aerial.caveats.map((caveat) => (
+            <li key={caveat}>{caveat}</li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  )
+}
+
+/** "22 km/h", or an em dash where the forecast carried no value. */
+function speed(kmh: number | null): string {
+  return kmh == null ? '\u2014' : `${Math.round(kmh)} km/h`
 }

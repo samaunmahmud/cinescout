@@ -55,6 +55,14 @@ public class Project extends BaseEntity {
     /** The highest wind speed, in km/h, from which the weather watch raises an alert on a shoot day. */
     @Column(name = "wind_alert_kmh", nullable = false)
     private int windAlertKmh = 40;
+    @Column(name = "aerial_aircraft")
+    private String aerialAircraft;
+    @Column(name = "aerial_in_flight_kmh")
+    private Integer aerialInFlightKmh;
+    @Column(name = "aerial_takeoff_kmh")
+    private Integer aerialTakeoffKmh;
+    @Column(name = "aerial_height_m")
+    private Integer aerialHeightM;
 
     /** What the production may spend, in {@code budgetCurrency}; null until set. */
     @Column(name = "budget_total", precision = 12, scale = 2)
@@ -94,6 +102,21 @@ public class Project extends BaseEntity {
     public void setRainAlertPercent(int rainAlertPercent) { this.rainAlertPercent = rainAlertPercent; }
     public int getWindAlertKmh() { return windAlertKmh; }
     public void setWindAlertKmh(int windAlertKmh) { this.windAlertKmh = windAlertKmh; }
+    public String getAerialAircraft() { return aerialAircraft; }
+    public void setAerialAircraft(String aerialAircraft) {
+        this.aerialAircraft = aerialAircraft == null || aerialAircraft.isBlank() ? null : aerialAircraft.strip();
+    }
+    public Integer getAerialInFlightKmh() { return aerialInFlightKmh; }
+    public void setAerialInFlightKmh(Integer aerialInFlightKmh) { this.aerialInFlightKmh = aerialInFlightKmh; }
+    public Integer getAerialTakeoffKmh() { return aerialTakeoffKmh; }
+    public void setAerialTakeoffKmh(Integer aerialTakeoffKmh) { this.aerialTakeoffKmh = aerialTakeoffKmh; }
+    public Integer getAerialHeightM() { return aerialHeightM; }
+    public void setAerialHeightM(Integer aerialHeightM) { this.aerialHeightM = aerialHeightM; }
+
+    /** Whether this production has described an aerial unit, so its venues get an aerial section. */
+    public boolean hasAerialUnit() {
+        return aerialInFlightKmh != null && aerialTakeoffKmh != null && aerialHeightM != null;
+    }
     public void setDescription(String description) { this.description = description; }
 
     /** Blank means "not set": it is stored as null, which the database constraint requires. */

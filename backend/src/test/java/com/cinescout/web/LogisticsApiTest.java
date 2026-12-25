@@ -3,6 +3,8 @@ package com.cinescout.web;
 import com.cinescout.logistics.GeoPoint;
 import com.cinescout.logistics.LogisticsException;
 import com.cinescout.logistics.LogisticsException.Kind;
+import com.cinescout.logistics.aerial.HourlyWind;
+import com.cinescout.logistics.aerial.WindAtHeightClient;
 import com.cinescout.logistics.geocoding.Geocoder;
 import com.cinescout.logistics.places.Place;
 import com.cinescout.logistics.places.PlaceKind;
@@ -21,6 +23,8 @@ import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -43,8 +47,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * The logistics endpoints end to end (HTTP, security, the real service, PostgreSQL) with only the three
- * providers (weather, places, geocoding) replaced by mocks. No AI keys are set: logistics must not need them.
+ * The logistics endpoints end to end (HTTP, security, the real service, PostgreSQL) with only the outside
+ * providers (weather, wind at height, places, geocoding) replaced by mocks. No AI keys are set: logistics must
+ * not need them.
  */
 @SpringBootTest(properties = {
         // Fast retries, and breakers that cannot open mid-suite and disturb later tests.
@@ -58,6 +63,7 @@ class LogisticsApiTest extends ApiTest {
     private static final GeoPoint BROOKLYN = new GeoPoint(40.6982888, -73.9999297);
 
     @MockitoBean WeatherClient weather;
+    @MockitoBean WindAtHeightClient windAtHeight;
     @MockitoBean PlacesClient places;
     @MockitoBean Geocoder geocoder;
 
@@ -80,6 +86,9 @@ class LogisticsApiTest extends ApiTest {
                 new Place(PlaceKind.UNIT_BASE, "Pier Lot", new GeoPoint(40.714, -74.0), 600, new Place.Size(120, null, "surface")),
                 new Place(PlaceKind.UNIT_BASE, null, new GeoPoint(40.713, -74.0), 200, null))));
         when(geocoder.locate(any())).thenReturn(Mono.just(BROOKLYN));
+        when(windAtHeight.forecastDaysAhead()).thenReturn(15);
+        when(windAtHeight.hourly(any(), any(), any()))
+                .thenAnswer(call -> Mono.just(hours(call.getArgument(1), call.getArgument(2))));
     }
 
     /** Blustery, overcast days in New York. */
@@ -87,6 +96,19 @@ class LogisticsApiTest extends ApiTest {
         return new WeatherSeries(NEW_YORK, from.datesUntil(to.plusDays(1))
                 .map(date -> new DailyWeather(date, 3, 18.0, 12.0, 0.0, 10, 25.0, 55.0, 90))
                 .toList());
+    }
+
+    /**
+     * Three hours a day, with the wind climbing steeply with height: 12 km/h at 10 m and 23 at 120 m, and a
+     * middle hour that gusts hard enough to ground the aircraft.
+     */
+    private static List<HourlyWind> hours(LocalDate from, LocalDate to) {
+        return from.datesUntil(to.plusDays(1))
+                .flatMap(date -> java.util.stream.Stream.of(
+                        new HourlyWind(LocalDateTime.of(date, LocalTime.of(6, 0)), 12.0, 20.0, 23.0, 26.0, 18.0),
+                        new HourlyWind(LocalDateTime.of(date, LocalTime.of(7, 0)), 40.0, 62.0, 68.0, 74.0, 60.0),
+                        new HourlyWind(LocalDateTime.of(date, LocalTime.of(8, 0)), 12.0, 20.0, 23.0, 26.0, 18.0)))
+                .toList();
     }
 
     // --- helpers ----------------------------------------------------------------------------------
@@ -126,6 +148,17 @@ class LogisticsApiTest extends ApiTest {
     /** A located venue for a scene shot from tomorrow for three days. */
     private String locatedVenue(Account owner) {
         return location(owner, scene(owner, project(owner), 1, 2, 3),
+                Map.of("latitude", new BigDecimal("40.712800"), "longitude", new BigDecimal("-74.006000")));
+    }
+
+    /** A venue whose production flies an Inspire 3 at 100 m (DJI publishes 14 m/s in flight, 12 to take off). */
+    private String aerialVenue(Account owner) {
+        String project = project(owner);
+        owner.client().put().uri("/api/projects/" + project + "/settings")
+                .bodyValue(Map.of("followUpDays", 5, "aerialAircraft", "DJI Inspire 3",
+                        "aerialInFlightKmh", 50, "aerialTakeoffKmh", 43, "aerialHeightM", 100))
+                .exchange().expectStatus().isOk();
+        return location(owner, scene(owner, project, 1, 2, 3),
                 Map.of("latitude", new BigDecimal("40.712800"), "longitude", new BigDecimal("-74.006000")));
     }
 
@@ -231,6 +264,137 @@ class LogisticsApiTest extends ApiTest {
         assertThat(unitBase.path("sites").get(0).path("kind").asText()).isEqualTo("Open car park");
         assertThat(unitBase.path("sites").get(0).path("capacity").asInt()).isEqualTo(120);
         assertThat(unitBase.path("sites").get(1).path("distanceMeters").asInt()).isEqualTo(200);
+    }
+
+    // --- the aerial unit -----------------------------------------------------------------------------
+
+    @Test
+    void aProductionWithNoAerialUnitGetsNoAerialSection() {
+        Account ada = register("Ada");
+
+        JsonNode report = refreshed(ada, locatedVenue(ada));
+
+        assertThat(report.path("aerial").isNull()).isTrue();
+        verifyNoInteractions(windAtHeight);
+    }
+
+    @Test
+    void theAerialSectionReadsTheWindAtTheHeightTheShotIsFlownAt() {
+        Account ada = register("Ada");
+
+        JsonNode aerial = refreshed(ada, aerialVenue(ada)).path("aerial");
+
+        assertThat(aerial.path("status").asText()).isEqualTo("OK");
+        assertThat(aerial.path("aircraft").asText()).isEqualTo("DJI Inspire 3");
+        assertThat(aerial.path("heightMeters").asInt()).isEqualTo(100);
+        assertThat(aerial.path("aboveOpenCategoryCeiling").asBoolean()).isFalse();
+        assertThat(aerial.path("days")).hasSize(3);
+
+        JsonNode first = aerial.path("days").get(0);
+        assertThat(first.path("date").asText()).isEqualTo(today.plusDays(1).toString());
+        // The day is judged by its worst hour, and the two calm hours either side are separate windows.
+        assertThat(first.path("verdict").asText()).isEqualTo("GROUNDED");
+        assertThat(first.path("windows")).hasSize(2);
+        assertThat(first.path("windows").get(0).path("from").asText()).startsWith("06:00");
+        assertThat(first.path("windows").get(0).path("verdict").asText()).isEqualTo("FLYABLE");
+
+        JsonNode calm = first.path("hours").get(0);
+        assertThat(calm.path("speed10mKmh").asDouble()).isEqualTo(12.0);
+        // 12 km/h at 10 m is 21.7 at 100 m: the whole point of reading the higher levels.
+        assertThat(calm.path("speedAtHeightKmh").asDouble()).isEqualTo(21.7);
+        assertThat(calm.path("gustAtHeightKmh").asDouble()).isEqualTo(32.5);
+        assertThat(calm.path("verdict").asText()).isEqualTo("FLYABLE");
+        assertThat(first.path("hours").get(1).path("verdict").asText()).isEqualTo("GROUNDED");
+
+        assertThat(texts(aerial.path("caveats"))).anyMatch(caveat -> caveat.contains("NATS"));
+        // Only the days asked for, and only once: the report is one call per provider.
+        verify(windAtHeight).hourly(any(), eq(today.plusDays(1)), eq(today.plusDays(3)));
+    }
+
+    @Test
+    void shootDaysPastTheHourlyForecastAreLeftOutRatherThanFilledInFromAnEarlierYear() {
+        Account ada = register("Ada");
+        String project = project(ada);
+        ada.client().put().uri("/api/projects/" + project + "/settings")
+                .bodyValue(Map.of("followUpDays", 5, "aerialInFlightKmh", 50, "aerialTakeoffKmh", 43, "aerialHeightM", 100))
+                .exchange().expectStatus().isOk();
+        String venue = location(ada, scene(ada, project, 100),
+                Map.of("latitude", new BigDecimal("40.7128"), "longitude", new BigDecimal("-74.006")));
+
+        JsonNode aerial = refreshed(ada, venue).path("aerial");
+
+        assertThat(aerial.path("status").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(aerial.path("message").asText()).contains("forecast only");
+        assertThat(aerial.path("days")).isEmpty();
+        assertThat(aerial.path("aircraft").isNull()).isTrue(); // the unit was described without naming the aircraft
+        verifyNoInteractions(windAtHeight);
+    }
+
+    @Test
+    void withTheWindForecastDownTheRestOfTheReportStillComesBack() {
+        Account ada = register("Ada");
+        String venue = aerialVenue(ada);
+        doReturn(Mono.error(new LogisticsException(Kind.UNAVAILABLE, "Open-Meteo is unavailable")))
+                .when(windAtHeight).hourly(any(), any(), any());
+
+        JsonNode report = refreshed(ada, venue);
+
+        assertThat(report.path("aerial").path("status").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(report.path("aerial").path("message").asText()).contains("could not be reached");
+        assertThat(report.path("aerial").path("aircraft").asText()).isEqualTo("DJI Inspire 3");
+        assertThat(report.path("weather").path("days")).hasSize(3);
+        assertThat(report.path("solar").path("days")).hasSize(3);
+    }
+
+    @Test
+    void anAerialUnitMustBeDescribedFullyOrNotAtAll() {
+        Account ada = register("Ada");
+        String project = project(ada);
+
+        // Two of the three figures is not an aerial unit.
+        ada.client().put().uri("/api/projects/" + project + "/settings")
+                .bodyValue(Map.of("followUpDays", 5, "aerialInFlightKmh", 50, "aerialHeightM", 100))
+                .exchange().expectStatus().isBadRequest();
+        // An aircraft cannot take less wind in flight than it takes off in.
+        ada.client().put().uri("/api/projects/" + project + "/settings")
+                .bodyValue(Map.of("followUpDays", 5, "aerialInFlightKmh", 40, "aerialTakeoffKmh", 50, "aerialHeightM", 100))
+                .exchange().expectStatus().isBadRequest();
+        // Nothing the forecast cannot reach.
+        ada.client().put().uri("/api/projects/" + project + "/settings")
+                .bodyValue(Map.of("followUpDays", 5, "aerialInFlightKmh", 50, "aerialTakeoffKmh", 43, "aerialHeightM", 200))
+                .exchange().expectStatus().isBadRequest();
+    }
+
+    @Test
+    void anAerialUnitIsClearedByLeavingAllThreeFiguresOut() {
+        Account ada = register("Ada");
+        String venue = aerialVenue(ada);
+        String project = jdbc.queryForObject(
+                "SELECT s.project_id::text FROM locations l JOIN scenes s ON s.id = l.scene_id WHERE l.id = ?::uuid",
+                String.class, venue);
+
+        JsonNode settings = json(ada.client().put().uri("/api/projects/" + project + "/settings")
+                .bodyValue(Map.of("followUpDays", 5)).exchange().expectStatus().isOk());
+
+        assertThat(settings.path("aerialInFlightKmh").isNull()).isTrue();
+        assertThat(settings.path("aerialAircraft").isNull()).isTrue();
+        assertThat(refreshed(ada, venue).path("aerial").isNull()).isTrue();
+    }
+
+    @Test
+    void aShotAboveTheOpenCategoryCeilingIsFlagged() {
+        Account ada = register("Ada");
+        String project = project(ada);
+        ada.client().put().uri("/api/projects/" + project + "/settings")
+                .bodyValue(Map.of("followUpDays", 5, "aerialInFlightKmh", 50, "aerialTakeoffKmh", 43, "aerialHeightM", 150))
+                .exchange().expectStatus().isOk();
+        String venue = location(ada, scene(ada, project, 1),
+                Map.of("latitude", new BigDecimal("40.7128"), "longitude", new BigDecimal("-74.006")));
+
+        JsonNode aerial = refreshed(ada, venue).path("aerial");
+
+        assertThat(aerial.path("aboveOpenCategoryCeiling").asBoolean()).isTrue();
+        assertThat(texts(aerial.path("caveats"))).anyMatch(caveat -> caveat.contains("operational authorisation"));
     }
 
     @Test

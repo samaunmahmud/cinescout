@@ -31,6 +31,8 @@ public class ProjectSettingsService {
     /**
      * Replaces them, except that a weather threshold left out (null) keeps its value. A new follow-up period counts from
      * the next run of the follow-up job; emails already flagged stay flagged. New thresholds apply from the next weather watch.
+     * The aerial unit is replaced rather than merged, and a changed unit shows up in a venue's logistics only once they
+     * are refreshed, because the report is cached as it was worked out.
      */
     public Mono<ProjectSettings> set(UUID userId, UUID projectId, ProjectSettings settings) {
         return db.call(() -> {
@@ -42,6 +44,12 @@ public class ProjectSettingsService {
             if (settings.windAlertKmh() != null) {
                 project.setWindAlertKmh(settings.windAlertKmh());
             }
+            // The aerial unit is replaced outright, so clearing all three figures is how a production says it
+            // has stopped flying one; the validation has already refused a half-described unit.
+            project.setAerialAircraft(settings.hasAerialUnit() ? settings.aerialAircraft() : null);
+            project.setAerialInFlightKmh(settings.aerialInFlightKmh());
+            project.setAerialTakeoffKmh(settings.aerialTakeoffKmh());
+            project.setAerialHeightM(settings.aerialHeightM());
             return ProjectSettings.from(projects.saveAndFlush(project));
         });
     }

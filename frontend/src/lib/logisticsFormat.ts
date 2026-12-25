@@ -40,3 +40,18 @@ export function temperatureRange(min: number | null, max: number | null): string
   const [lo, hi] = [Math.round(min), Math.round(max)]
   return lo === hi ? `${lo} °C` : `${lo}–${hi} °C`
 }
+
+/** "09:00" from a local time of day ("09:00:00"), which the aerial hours and windows carry. */
+export function clockTime(time: string): string {
+  return time.slice(0, 5)
+}
+
+/** "09:00–11:00", a window's first hour to its last. A single hour reads as just "09:00". */
+export function hourWindow(from: string, to: string): string {
+  return from === to ? clockTime(from) : `${clockTime(from)}\u2013${clockTime(to)}`
+}
+
+/** "50 km/h (14 m/s)": the manufacturer publishes m/s, the forecast comes in km/h, so both are shown. */
+export function windLimit(kmh: number): string {
+  return `${Math.round(kmh)} km/h (${(kmh / 3.6).toFixed(1).replace(/\.0$/, '')} m/s)`
+}

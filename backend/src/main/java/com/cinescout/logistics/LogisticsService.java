@@ -2,10 +2,12 @@ package com.cinescout.logistics;
 
 import com.cinescout.domain.AcousticSensitivity;
 import com.cinescout.domain.Location;
+import com.cinescout.domain.Project;
 import com.cinescout.domain.ProjectRole;
 import com.cinescout.domain.Scene;
 import com.cinescout.domain.SceneRequirements;
 import com.cinescout.logistics.LogisticsException.Kind;
+import com.cinescout.logistics.LogisticsReport.Aerial;
 import com.cinescout.logistics.LogisticsReport.Environment;
 import com.cinescout.logistics.LogisticsReport.Position;
 import com.cinescout.logistics.LogisticsReport.SectionStatus;
@@ -13,6 +15,9 @@ import com.cinescout.logistics.LogisticsReport.ShootWindow;
 import com.cinescout.logistics.LogisticsReport.Solar;
 import com.cinescout.logistics.LogisticsReport.Weather;
 import com.cinescout.logistics.LogisticsReport.WeatherDay;
+import com.cinescout.logistics.aerial.AerialAssessor;
+import com.cinescout.logistics.aerial.AircraftLimits;
+import com.cinescout.logistics.aerial.WindAtHeightClient;
 import com.cinescout.logistics.geocoding.Geocoder;
 import com.cinescout.logistics.places.PlacesClient;
 import com.cinescout.logistics.solar.SceneLight;
@@ -72,9 +77,11 @@ public class LogisticsService {
     static final int ASSUMED_DAYS = 7;
 
     private final WeatherClient weather;
+    private final WindAtHeightClient windAtHeight;
     private final PlacesClient places;
     private final Geocoder geocoder;
     private final Guard weatherGuard;
+    private final Guard aerialGuard;
     private final Guard placesGuard;
     private final Guard geocodingGuard;
     private final LocationRepository locations;
@@ -84,13 +91,15 @@ public class LogisticsService {
     private final LogisticsProperties props;
     private final Clock clock;
 
-    public LogisticsService(WeatherClient weather, PlacesClient places, Geocoder geocoder, GuardFactory guards,
+    public LogisticsService(WeatherClient weather, WindAtHeightClient windAtHeight, PlacesClient places, Geocoder geocoder, GuardFactory guards,
                             LocationRepository locations, ProjectAccess access, BlockingTransactions db, ObjectMapper mapper,
                             LogisticsProperties props, Clock clock) {
         this.weather = weather;
+        this.windAtHeight = windAtHeight;
         this.places = places;
         this.geocoder = geocoder;
         this.weatherGuard = guard(guards, "weather", true);
+        this.aerialGuard = guard(guards, "aerial-wind", true);
         // The public Overpass server answers a busy spell with 504s and timeouts that take half a minute each;
         // retrying would hold the request for minutes and add to its load. One try, then the section is marked
         // unavailable and the user can refresh later. (A query the server turns away at once is tried a second
@@ -150,9 +159,22 @@ public class LogisticsService {
      * @param byAddress    whether that query is the venue's address (rather than its name)
      * @param venueName    the location's name, to tell the venue itself apart from the places around it
      */
-    /** @param knownZone the venue's time zone from its last report, for when this one's weather does not say; null if none */
+    /**
+     * @param knownZone the venue's time zone from its last report, for when this one's weather does not say; null if none
+     * @param aerial    the project's aerial unit; null when it flies none, and then the report has no aerial section
+     */
     record Brief(GeoPoint point, String geocodeQuery, boolean byAddress, String venueName, LocalDate shootStart, LocalDate shootEnd,
-                 String timeOfDay, AcousticSensitivity sensitivity, LocalTime callTime, LocalTime wrapTime, ZoneId knownZone) {
+                 String timeOfDay, AcousticSensitivity sensitivity, LocalTime callTime, LocalTime wrapTime, ZoneId knownZone,
+                 AircraftLimits aerial) {
+    }
+
+    /** The project's aerial unit, or null if it flies none, in which case the report carries no aerial section. */
+    private static AircraftLimits aerialUnit(Project project) {
+        if (!project.hasAerialUnit()) {
+            return null;
+        }
+        return new AircraftLimits(project.getAerialAircraft(), project.getAerialInFlightKmh(),
+                project.getAerialTakeoffKmh(), project.getAerialHeightM());
     }
 
     /**
@@ -182,7 +204,8 @@ public class LogisticsService {
                 scene.getShootDateStart(), scene.getShootDateEnd(),
                 requirements == null ? null : requirements.timeOfDay(),
                 requirements == null ? null : requirements.acousticSensitivity(),
-                scene.getCallTime(), scene.getWrapTime(), knownZone(location.getLogisticsJson()));
+                scene.getCallTime(), scene.getWrapTime(), knownZone(location.getLogisticsJson()),
+                aerialUnit(scene.getProject()));
     }
 
     /** The venue's address; failing that its name, in the project's area so a common name is found in the right city. */
@@ -231,10 +254,51 @@ public class LogisticsService {
                             UnitBaseFinder.unavailable(message, unitBaseRadius)));
                 });
 
-        return Mono.zip(forecast, history, surroundings)
+        Mono<Aerial> aerial = aerial(located.point(), brief.aerial(), dates, today);
+
+        return Mono.zip(forecast, history, surroundings, aerial)
                 .map(results -> assemble(located, window, plan, light, results.getT1(), results.getT2(),
-                        results.getT3().environment(), results.getT3().unitBase()));
+                        results.getT3().environment(), results.getT3().unitBase(), results.getT4()));
     }
+
+    /**
+     * The aerial section: the hourly wind at the venue over the shoot days that the forecast still reaches.
+     * Hourly wind at height is forecast only, with no archive behind it, so shoot days past the forecast's reach
+     * are left out and the section says so. {@code Mono.zip} drops an empty source, so a venue with no aerial unit
+     * yields a sentinel that {@link #assemble} turns back into no section at all.
+     */
+    private Mono<Aerial> aerial(GeoPoint point, AircraftLimits limits, List<LocalDate> dates, LocalDate today) {
+        if (limits == null) {
+            return Mono.just(NO_AERIAL_UNIT);
+        }
+        LocalDate lastForecastDay = today.plusDays(windAtHeight.forecastDaysAhead() - 1L);
+        List<LocalDate> covered = dates.stream()
+                .filter(date -> !date.isBefore(today) && !date.isAfter(lastForecastDay))
+                .toList();
+        if (covered.isEmpty()) {
+            return Mono.just(AerialAssessor.unavailable("The shoot days are outside the "
+                    + windAtHeight.forecastDaysAhead() + "-day hourly forecast, and wind at height is forecast only: "
+                    + "there is no record of past hours to fall back on.", limits));
+        }
+        boolean partial = covered.size() < dates.size();
+        String message = partial
+                ? "Only the shoot days within the " + windAtHeight.forecastDaysAhead() + "-day hourly forecast are covered."
+                : null;
+        LocalDate from = covered.get(0);
+        LocalDate to = covered.get(covered.size() - 1);
+        return aerialGuard.call(() -> windAtHeight.hourly(point, from, to))
+                .map(hours -> AerialAssessor.assess(hours, limits,
+                        partial ? SectionStatus.PARTIAL : SectionStatus.OK, message))
+                .onErrorResume(LogisticsException.class, e -> {
+                    log.warn("Wind-at-height lookup failed ({}): {}", e.kind(), e.getMessage());
+                    return Mono.just(AerialAssessor.unavailable(
+                            "The wind forecast could not be reached; try again later.", limits));
+                });
+    }
+
+    /** Stands in for "this production flies no aerial unit", which is not the same as a section that failed. */
+    private static final Aerial NO_AERIAL_UNIT =
+            new Aerial(SectionStatus.OK, null, null, 1, 1, 1, false, List.of(), List.of());
 
     /** What the one map lookup around the venue gives: its environment and its unit base. */
     private record Surroundings(Environment environment, LogisticsReport.UnitBase unitBase) {
@@ -267,7 +331,8 @@ public class LogisticsService {
     }
 
     private LogisticsReport assemble(Located located, ShootWindow window, WeatherPlan plan, SceneLight light,
-                                     Fetch forecast, Fetch history, Environment environment, LogisticsReport.UnitBase unitBase) {
+                                     Fetch forecast, Fetch history, Environment environment, LogisticsReport.UnitBase unitBase,
+                                     Aerial aerial) {
         Brief brief = located.brief();
         List<String> notes = new ArrayList<>();
         Set<String> attribution = new LinkedHashSet<>();
@@ -311,6 +376,9 @@ public class LogisticsService {
         if (environment.status() != SectionStatus.UNAVAILABLE) {
             attribution.add(places.attribution());
         }
+        if (aerial != NO_AERIAL_UNIT && aerial.status() != SectionStatus.UNAVAILABLE) {
+            attribution.add(weather.attribution());
+        }
 
         ZoneId localZone = zone;
         List<SolarDay> solarDays = plan.entries().stream()
@@ -321,7 +389,8 @@ public class LogisticsService {
                 new Position(degrees(located.point().latitude()), degrees(located.point().longitude()), located.geocoded()),
                 zone.getId(), window,
                 new Solar(brief.timeOfDay(), light, solarDays),
-                weatherSection, environment, unitBase, List.copyOf(notes), List.copyOf(attribution));
+                weatherSection, environment, unitBase, aerial == NO_AERIAL_UNIT ? null : aerial,
+                List.copyOf(notes), List.copyOf(attribution));
     }
 
     private static Weather weatherSection(WeatherPlan plan, Fetch forecast, Fetch history, SceneLight light,

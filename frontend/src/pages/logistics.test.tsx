@@ -141,6 +141,76 @@ describe("a location's logistics", () => {
     expect(within(unitBase).queryByRole('list')).not.toBeInTheDocument()
   })
 
+  it('say whether the aerial unit can fly, hour by hour, at the height the shot is flown at', async () => {
+    serverFor(() => location({ logistics: logisticsReport() }))
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    const aerial = await screen.findByRole('region', { name: 'Aerial unit' })
+    expect(aerial).toHaveTextContent('DJI Inspire 3, flown at 100 m')
+    expect(aerial).toHaveTextContent('50 km/h (14 m/s) in flight')
+    expect(aerial).toHaveTextContent('43 km/h (12 m/s) to take off and land')
+
+    // The day is judged by its worst hour, and still lists the window it has.
+    const day = within(aerial).getByLabelText(formatDate('2026-09-28'))
+    expect(day).toHaveTextContent('Grounded')
+    expect(within(aerial).getByRole('list', { name: `Flying windows on ${formatDate('2026-09-28')}` })).toHaveTextContent(
+      '06:00–07:00 · Flyable',
+    )
+
+    // Both heights side by side: the 10 m wind a weather app shows, and the wind the aircraft is actually in.
+    const rows = within(aerial).getAllByRole('row')
+    expect(within(rows[0]).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
+      'Hour', 'At 10 m', 'At 100 m', 'Gusts at 100 m', 'Verdict',
+    ])
+    expect([...rows[3].children].map((c) => c.textContent)).toEqual(['08:00', '40 km/h', '65 km/h', '98 km/h', 'Grounded'])
+    // An hour the forecast said nothing about is not given a verdict.
+    expect([...rows[4].children].map((c) => c.textContent)).toEqual(['09:00', '—', '—', '—', 'Not forecast'])
+
+    expect(within(aerial).getByRole('list', { name: 'What these figures are and are not' })).toHaveTextContent(
+      'NATS UAS restriction zone service',
+    )
+  })
+
+  it('flag a shot flown above the Open Category ceiling as needing an authorisation', async () => {
+    const high = logisticsReport()
+    serverFor(() => location({ logistics: { ...high, aerial: { ...high.aerial!, heightMeters: 150, aboveOpenCategoryCeiling: true } } }))
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    expect(await screen.findByRole('region', { name: 'Aerial unit' })).toHaveTextContent(
+      '150 m is above the Open Category’s 120 m (400 ft) ceiling',
+    )
+  })
+
+  it('show no aerial panel at all for a production that flies no aerial unit', async () => {
+    serverFor(() => location({ logistics: logisticsReport({ aerial: null }) }))
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    expect(await screen.findByRole('region', { name: 'Weather' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Aerial unit' })).not.toBeInTheDocument()
+  })
+
+  it('say when the wind forecast could not be reached, without dropping what the unit flies', async () => {
+    const report = logisticsReport()
+    serverFor(() =>
+      location({
+        logistics: {
+          ...report,
+          aerial: { ...report.aerial!, status: 'UNAVAILABLE', message: 'The wind forecast could not be reached; try again later.', days: [] },
+        },
+      }),
+    )
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    const aerial = await screen.findByRole('region', { name: 'Aerial unit' })
+    expect(aerial).toHaveTextContent('The wind forecast could not be reached; try again later.')
+    expect(aerial).toHaveTextContent('DJI Inspire 3')
+    expect(within(aerial).queryByRole('table')).not.toBeInTheDocument()
+  })
+
   it('ask for a refresh of a report made before unit bases were looked up', async () => {
     serverFor(() => location({ logistics: logisticsReport({ unitBase: undefined }) }))
     renderApp('/locations/l1?tab=logistics')
