@@ -62,10 +62,11 @@ public final class Turnaround {
      * @param wrap      when it wraps; at or before the call it is the next morning, which is how a
      *                  night shoot and the Friday that runs into Saturday both arrive
      * @param venue     where, for the report
-     * @param travelOneWayMinutes the drive between the unit base and where people sleep, one way,
-     *                  or null when it is not known — then it is left out rather than guessed
+     * @param moveInMinutes how long the unit move from the previous day's venue to this one takes,
+     *                  or null when it is not known — then it is left out rather than guessed. It is
+     *                  counted once, not twice: a move is travelled to get here, not there and back.
      */
-    public record Day(LocalDate date, LocalTime call, LocalTime wrap, String venue, Integer travelOneWayMinutes) {
+    public record Day(LocalDate date, LocalTime call, LocalTime wrap, String venue, Integer moveInMinutes) {
 
         /** When the crew is called, as a moment. */
         public LocalDateTime calledAt() {
@@ -92,11 +93,12 @@ public final class Turnaround {
      * @param from          the day that wrapped
      * @param to            the day being called
      * @param onPaper       wrap to call, which is what an agreement measures
-     * @param afterTravel   the same less the drive home and the drive back, or null if unknown
+     * @param afterTravel   the same less the unit move into the next day, or null when that is not
+     *                      known. Still an upper bound: a commute at each end is on top and unknown
      * @param travelTaken   how much was taken off, for showing the working
      * @param breachesFloor true when the paper figure is under the ten hours agreements provide
      * @param underTwelve   true when the paper figure is under twelve
-     * @param travelBreaks  true when the paper figure clears ten but the figure after travel does not
+     * @param travelBreaks  true when the paper figure clears ten but the figure after the move does not
      */
     public record Rest(LocalDate from, LocalDate to, Duration onPaper, Duration afterTravel,
                        Duration travelTaken, boolean breachesFloor, boolean underTwelve, boolean travelBreaks) {
@@ -139,7 +141,9 @@ public final class Turnaround {
                     + "Nothing here scores fatigue, because turning a schedule into a number on a sleep-research "
                     + "scale would be dressing a guess in somebody else's evidence. The thresholds are the ones "
                     + "collective agreements and the twelve-on-twelve-off proposal state, and your own agreement "
-                    + "may differ.";
+                    + "may differ. The travel taken off is the unit move between one day's venue and the "
+                    + "next; the journey between the base and wherever people sleep is on top of that and is "
+                    + "not known here, so every figure is the most rest available rather than the rest taken.";
 
     /**
      * Reads a schedule for how much rest it leaves.
@@ -171,7 +175,7 @@ public final class Turnaround {
         int overFourteen = (int) worked.stream().filter(Worked::overFourteen).count();
         int breaches = (int) rests.stream().filter(Rest::breachesFloor).count();
         int travelBreaks = (int) rests.stream().filter(Rest::travelBreaks).count();
-        boolean travelKnown = ordered.stream().anyMatch(day -> day.travelOneWayMinutes() != null);
+        boolean travelKnown = ordered.stream().anyMatch(day -> day.moveInMinutes() != null);
 
         List<Worked> byLength = new ArrayList<>(worked);
         byLength.sort(Comparator.comparing(Worked::worked).reversed());
@@ -183,13 +187,13 @@ public final class Turnaround {
                 summary(byLength, byRest, runs, breaches, travelBreaks, overFourteen), LIMITATION);
     }
 
-    /** The gap between one day's wrap and the next day's call, on paper and after the driving. */
+    /** The gap between one day's wrap and the next day's call, on paper and after the unit move. */
     public static Rest rest(Day from, Day to) {
         Duration onPaper = Duration.between(from.wrappedAt(), to.calledAt());
-        Integer home = from.travelOneWayMinutes();
-        Integer back = to.travelOneWayMinutes();
-        Duration travel = home == null && back == null ? null
-                : Duration.ofMinutes((home == null ? 0 : home) + (back == null ? 0 : back));
+        // The move is counted once. It is travelled to get to the next day's base, not there and
+        // back, and doubling it would overstate the trouble on exactly the days that have least.
+        Integer move = to.moveInMinutes();
+        Duration travel = move == null ? null : Duration.ofMinutes(move);
         Duration afterTravel = travel == null ? null : onPaper.minus(travel);
 
         boolean breachesFloor = onPaper.compareTo(AGREEMENT_FLOOR) < 0;
@@ -261,7 +265,7 @@ public final class Turnaround {
             // "more" only reads right when something came before it.
             String more = breaches > 0 ? " more" : "";
             trouble.add(travelBreaks + more + (travelBreaks == 1 ? " turnaround that clears" : " turnarounds that clear")
-                    + " ten hours on paper and not once the drive home and back is counted");
+                    + " ten hours on paper and not once the unit move into the next day is counted");
         }
         if (overFourteen > 0) {
             trouble.add(overFourteen + (overFourteen == 1 ? " day" : " days")
@@ -272,7 +276,7 @@ public final class Turnaround {
             trouble.add(worst.days() + " long days in a row from " + worst.from());
         }
         if (trouble.isEmpty()) {
-            return "Every day is inside twelve hours and every turnaround clears ten, travel included.";
+            return "Every day is inside twelve hours and every turnaround clears ten, the unit moves included.";
         }
         return "This schedule asks for " + String.join("; ", trouble) + ".";
     }

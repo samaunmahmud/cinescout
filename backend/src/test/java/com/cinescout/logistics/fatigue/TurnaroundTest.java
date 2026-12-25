@@ -18,8 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TurnaroundTest {
 
-    private static Day day(String date, String call, String wrap, Integer travel) {
-        return new Day(LocalDate.parse(date), LocalTime.parse(call), LocalTime.parse(wrap), "Brighton Pier", travel);
+    private static Day day(String date, String call, String wrap, Integer moveIn) {
+        return new Day(LocalDate.parse(date), LocalTime.parse(call), LocalTime.parse(wrap), "Brighton Pier", moveIn);
     }
 
     @Test
@@ -39,16 +39,23 @@ class TurnaroundTest {
 
     @Test
     void theTravelTheAgreementsLeaveOutIsTakenOff() {
-        // The clock starts at wrap and stops at call, so the drive home and the drive back are rest
-        // on paper. Ten and a half hours with ninety minutes at each end is seven and a half at
-        // home, before anybody has eaten or washed.
-        Rest rest = Turnaround.rest(day("2027-03-01", "07:00", "20:00", 90), day("2027-03-02", "06:30", "18:00", 90));
+        // The clock starts at wrap and stops at call, and travel sits inside it as though it were
+        // rest. Ten and a half hours with a three-hour move in it is seven and a half.
+        Rest rest = Turnaround.rest(day("2027-03-01", "07:00", "20:00", null), day("2027-03-02", "06:30", "18:00", 180));
 
         assertThat(rest.onPaper()).isEqualTo(Duration.ofMinutes(630));
         assertThat(rest.travelTaken()).isEqualTo(Duration.ofHours(3));
         assertThat(rest.afterTravel()).isEqualTo(Duration.ofMinutes(450));
         assertThat(rest.breachesFloor()).isFalse();
         assertThat(rest.travelBreaks()).isTrue();
+    }
+
+    @Test
+    void theMoveIsCountedOnceBecauseItIsTravelledToGetThereAndNotBack() {
+        // Doubling it would overstate the trouble on exactly the days that have least rest.
+        Rest rest = Turnaround.rest(day("2027-03-01", "07:00", "20:00", 60), day("2027-03-02", "06:30", "18:00", 90));
+
+        assertThat(rest.travelTaken()).isEqualTo(Duration.ofMinutes(90));
     }
 
     @Test
@@ -72,10 +79,11 @@ class TurnaroundTest {
     }
 
     @Test
-    void travelKnownAtOnlyOneEndCountsThatEnd() {
+    void aMoveIntoADayThatIsNotKnownIsLeftOutEvenIfThePreviousOneWas() {
         Rest rest = Turnaround.rest(day("2027-03-01", "07:00", "20:00", 60), day("2027-03-02", "07:00", "18:00", null));
 
-        assertThat(rest.travelTaken()).isEqualTo(Duration.ofHours(1));
+        assertThat(rest.travelTaken()).isNull();
+        assertThat(rest.afterTravel()).isNull();
     }
 
     @Test
@@ -133,7 +141,7 @@ class TurnaroundTest {
         assertThat(report.breaches()).isZero();
         assertThat(report.overTwelve()).isZero();
         assertThat(report.summary()).isEqualTo(
-                "Every day is inside twelve hours and every turnaround clears ten, travel included.");
+                "Every day is inside twelve hours and every turnaround clears ten, the unit moves included.");
     }
 
     @Test
@@ -197,6 +205,9 @@ class TurnaroundTest {
 
         assertThat(report.limitation()).contains("not the hours anybody works");
         assertThat(report.limitation()).contains("Nothing here scores fatigue");
-        assertThat(report.limitation()).contains("your own agreement may differ");
+        assertThat(report.limitation()).contains("your own agreement");
+        // The commute between base and bed is on top of all of this and is not known here, so the
+        // figures are the most rest available rather than the rest taken.
+        assertThat(report.limitation()).contains("the most rest available rather than the rest taken");
     }
 }
