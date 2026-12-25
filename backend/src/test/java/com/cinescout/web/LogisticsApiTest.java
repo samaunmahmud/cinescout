@@ -327,7 +327,8 @@ class LogisticsApiTest extends ApiTest {
         assertThat(aerial.path("message").asText()).contains("forecast only");
         assertThat(aerial.path("days")).isEmpty();
         assertThat(aerial.path("aircraft").isNull()).isTrue(); // the unit was described without naming the aircraft
-        verifyNoInteractions(windAtHeight);
+        // The provider is asked how far it reaches, and then not asked for hours it cannot give.
+        verify(windAtHeight, never()).hourly(any(), any(), any());
     }
 
     @Test
