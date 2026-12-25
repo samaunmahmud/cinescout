@@ -8,6 +8,7 @@ import com.cinescout.dto.PageResponse;
 import com.cinescout.dto.ProjectProgressResponse;
 import com.cinescout.dto.ProjectResponse;
 import com.cinescout.dto.ScheduleResponse;
+import com.cinescout.dto.RestResponse;
 import com.cinescout.dto.ScheduleRiskResponse;
 import com.cinescout.dto.UpdateProjectRequest;
 import com.cinescout.ratelimit.RateLimit;
@@ -15,6 +16,7 @@ import com.cinescout.ratelimit.RateLimiter;
 import com.cinescout.security.AuthenticatedUser;
 import com.cinescout.service.MovesService;
 import com.cinescout.service.ProjectService;
+import com.cinescout.service.RestService;
 import com.cinescout.service.ScheduleRiskService;
 import com.cinescout.service.ScheduleService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -52,14 +54,16 @@ class ProjectController {
     private final ProjectService projects;
     private final ScheduleService schedules;
     private final ScheduleRiskService scheduleRisk;
+    private final RestService rest;
     private final MovesService moves;
     private final RateLimiter limits;
 
     ProjectController(ProjectService projects, ScheduleService schedules, ScheduleRiskService scheduleRisk,
-                      MovesService moves, RateLimiter limits) {
+                      RestService rest, MovesService moves, RateLimiter limits) {
         this.projects = projects;
         this.schedules = schedules;
         this.scheduleRisk = scheduleRisk;
+        this.rest = rest;
         this.moves = moves;
         this.limits = limits;
     }
@@ -133,6 +137,16 @@ class ProjectController {
         // against the same fair-use budget as the rest of the logistics work.
         return limits.acquire(RateLimit.LOOKUPS, user.id())
                 .then(scheduleRisk.assess(user.id(), projectId, contingencyDays));
+    }
+
+    @Operation(summary = "Ask whether the schedule can actually be worked",
+            description = "How much rest the schedule leaves between each day's wrap and the next day's call, measured against "
+                    + "the ten to twelve hours collective agreements provide, with the overnight unit move taken off where a route "
+                    + "is already on record. Also the days past twelve and fourteen hours, and runs of long days in a row. Nothing "
+                    + "is looked up: a safety report does not spend the project's routing budget.")
+    @GetMapping("/{projectId}/schedule/rest")
+    Mono<RestResponse> rest(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID projectId) {
+        return rest.rest(user.id(), projectId);
     }
 
     /** Deletes the project with all its scenes, locations and drafts. */
