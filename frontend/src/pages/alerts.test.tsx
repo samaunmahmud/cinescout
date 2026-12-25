@@ -96,7 +96,7 @@ describe('the alert bell', () => {
 
 describe('the weather watch settings', () => {
   it('are changed by an editor and only read by a viewer', async () => {
-    let stored: ProjectSettings = { followUpDays: 5, rainAlertPercent: 60, windAlertKmh: 40 }
+    let stored: ProjectSettings = { followUpDays: 5, rainAlertPercent: 60, windAlertKmh: 40, aerialAircraft: null, aerialInFlightKmh: null, aerialTakeoffKmh: null, aerialHeightM: null }
     const { requests } = fakeServer({
       'GET /api/auth/me': () => json(ada),
       'GET /api/projects/p1': () => json(project()),
@@ -123,14 +123,14 @@ describe('the weather watch settings', () => {
     await user.click(within(form).getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('from a 70% chance of rain, or wind of 50 km/h')
-    expect(requests.find((r) => r.method === 'PUT')?.body).toEqual({ followUpDays: 5, rainAlertPercent: 70, windAlertKmh: 50 })
+    expect(requests.find((r) => r.method === 'PUT')?.body).toEqual({ followUpDays: 5, rainAlertPercent: 70, windAlertKmh: 50, aerialAircraft: null, aerialInFlightKmh: null, aerialTakeoffKmh: null, aerialHeightM: null })
   })
 
   it('are a sentence for a viewer', async () => {
     fakeServer({
       'GET /api/auth/me': () => json(ada),
       'GET /api/projects/p1': () => json(project({ role: 'VIEWER' })),
-      'GET /api/projects/p1/settings': () => json({ followUpDays: 5, rainAlertPercent: 60, windAlertKmh: 40 }),
+      'GET /api/projects/p1/settings': () => json({ followUpDays: 5, rainAlertPercent: 60, windAlertKmh: 40, aerialAircraft: null, aerialInFlightKmh: null, aerialTakeoffKmh: null, aerialHeightM: null }),
     })
     renderApp('/projects/p1/settings?tab=weather')
     await logIn()

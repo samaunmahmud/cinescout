@@ -530,6 +530,16 @@ export interface ProjectSettings {
   rainAlertPercent: number
   /** The day's highest wind speed, in km/h, from which the weather watch alerts the crew (5 to 200, default 40). */
   windAlertKmh: number
+  /** What the aerial unit flies, for the report to name it; null when not given. */
+  aerialAircraft: string | null
+  /**
+   * The aircraft's published in-flight wind limit in km/h, its limit for taking off and landing, and the height
+   * above ground aerial shots are flown at. The three stand or fall together: all set describes an aerial unit,
+   * all null says the production flies none.
+   */
+  aerialInFlightKmh: number | null
+  aerialTakeoffKmh: number | null
+  aerialHeightM: number | null
 }
 
 export type AlertKind = 'WEATHER' | 'FOLLOW_UP'
@@ -728,6 +738,7 @@ export interface ScoutingResult {
 // location's own UTC offset, e.g. "2026-09-28T06:49:00-04:00".
 
 export type SectionStatus = 'OK' | 'PARTIAL' | 'UNAVAILABLE'
+export type FlyingVerdict = 'FLYABLE' | 'MARGINAL' | 'GROUNDED'
 export type NoiseLevel = 'LOW' | 'MEDIUM' | 'HIGH'
 export type SceneLight = 'DAWN' | 'DUSK' | 'GOLDEN_HOUR' | 'BLUE_HOUR' | 'NIGHT' | 'DAY'
 export type WeatherBasis = 'FORECAST' | 'RECORDED' | 'PAST_YEAR'
@@ -823,6 +834,52 @@ export interface UnitBase {
   sites: UnitBaseSite[]
 }
 
+/** One hour at the venue, in its own time zone. */
+export interface AerialHour {
+  /** Local time of day, "HH:mm:ss". */
+  time: string
+  /** The wind a weather app would show, at 10 m. */
+  speed10mKmh: number | null
+  /** The mean wind at the flight height, interpolated between the forecast's levels; null if none was reported. */
+  speedAtHeightKmh: number | null
+  /** The estimated gust at that height, derived from the 10 m gust factor; null when it could not be derived. */
+  gustAtHeightKmh: number | null
+  /** Null when the hour had no usable forecast. */
+  verdict: FlyingVerdict | null
+  reason: string
+}
+
+/** A stretch worth flying. `to` is the start of its last hour, so 09:00 to 11:00 covers three hours. */
+export interface FlyingWindow {
+  from: string
+  to: string
+  verdict: FlyingVerdict
+}
+
+export interface AerialDay {
+  date: string
+  /** The day's worst hour; null if no hour had a usable forecast. */
+  verdict: FlyingVerdict | null
+  summary: string
+  hours: AerialHour[]
+  windows: FlyingWindow[]
+}
+
+/** Whether the aerial unit can fly the shot: the wind at the height it is flown at, against the aircraft's limits. */
+export interface Aerial {
+  status: SectionStatus
+  message: string | null
+  aircraft: string | null
+  inFlightLimitKmh: number
+  takeoffLimitKmh: number
+  heightMeters: number
+  /** Whether that height is above the Open Category's 120 m ceiling. */
+  aboveOpenCategoryCeiling: boolean
+  days: AerialDay[]
+  /** What the reader has to know for the figures not to mislead. */
+  caveats: string[]
+}
+
 export interface LogisticsReport {
   version: number
   generatedAt: string
@@ -845,6 +902,8 @@ export interface LogisticsReport {
   }
   /** Missing in reports made before unit bases were looked up. */
   unitBase?: UnitBase | null
+  /** Null when the production flies no aerial unit, and missing in reports made before it was added. */
+  aerial?: Aerial | null
   notes: string[]
   /** Credits the data licences require to be shown with the data. */
   attribution: string[]

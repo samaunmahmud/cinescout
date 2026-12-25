@@ -206,6 +206,33 @@ export function logisticsReport(overrides: Partial<LogisticsReport> = {}): Logis
         { name: null, kind: 'Roadside bays (lay-by)', capacity: null, areaSquareMeters: null, distanceMeters: 210, latitude: 40.6751, longitude: -73.9633 },
       ],
     },
+    aerial: {
+      status: 'OK',
+      message: null,
+      aircraft: 'DJI Inspire 3',
+      inFlightLimitKmh: 50.4,
+      takeoffLimitKmh: 43.2,
+      heightMeters: 100,
+      aboveOpenCategoryCeiling: false,
+      days: [
+        {
+          date: '2026-09-28',
+          verdict: 'GROUNDED',
+          summary: '1 window comfortably inside the limit.',
+          hours: [
+            { time: '06:00:00', speed10mKmh: 11.2, speedAtHeightKmh: 20.3, gustAtHeightKmh: 30.5, verdict: 'FLYABLE', reason: 'Wind at 100 m is 20 km/h, against a 50 km/h limit.' },
+            { time: '07:00:00', speed10mKmh: 12.6, speedAtHeightKmh: 22.1, gustAtHeightKmh: 33.2, verdict: 'FLYABLE', reason: 'Wind at 100 m is 22 km/h, against a 50 km/h limit.' },
+            { time: '08:00:00', speed10mKmh: 40.0, speedAtHeightKmh: 65.3, gustAtHeightKmh: 98.0, verdict: 'GROUNDED', reason: "Gusts at 100 m reach 98 km/h, the aircraft's in-flight limit of 50 km/h." },
+            { time: '09:00:00', speed10mKmh: null, speedAtHeightKmh: null, gustAtHeightKmh: null, verdict: null, reason: 'The forecast reported no wind at any height for this hour.' },
+          ],
+          windows: [{ from: '06:00:00', to: '07:00:00', verdict: 'FLYABLE' }],
+        },
+      ],
+      caveats: [
+        'Wind above 10 m is interpolated between the forecast’s own 10, 80, 120 and 180 m levels, on a logarithm of height. It is a forecast, not a measurement: check the wind on site.',
+        'This says nothing about whether you may fly here. Airspace restrictions are not held in CineScout: check the venue against the NATS UAS restriction zone service, and allow 21 days for a restricted-airspace request.',
+      ],
+    },
     notes: ["The coordinates were looked up from the venue's address; check the pin on a map and correct it if it is wrong."],
     attribution: ['Geocoding by Nominatim, map data © OpenStreetMap contributors (ODbL)', 'Weather data by Open-Meteo.com (CC BY 4.0)'],
     ...overrides,
