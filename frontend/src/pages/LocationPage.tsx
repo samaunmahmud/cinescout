@@ -35,6 +35,7 @@ import { OutreachSection } from './OutreachSection'
 import { PermitSection } from './PermitSection'
 import { PhotosSection } from './PhotosSection'
 import { ResidentsLetterSection } from './ResidentsLetterSection'
+import { PowerSection } from './PowerSection'
 import { RecceSection } from './RecceSection'
 import { VideosSection } from './VideosSection'
 import { usePageTitle } from '../lib/usePageTitle'
@@ -230,7 +231,12 @@ function LocationDetails({ location }: { location: Location }) {
             </div>
           </div>
         )}
-        {tab === 'recce' && <RecceSection location={location} />}
+        {tab === 'recce' && (
+          <div className="space-y-10">
+            <RecceSection location={location} />
+            <PowerSection location={location} />
+          </div>
+        )}
         {tab === 'comments' && <CommentsSection location={location} projectId={scene.data?.projectId} />}
         {tab === 'videos' && <VideosSection location={location} />}
         {tab === 'logistics' && <LogisticsSection location={location} />}
