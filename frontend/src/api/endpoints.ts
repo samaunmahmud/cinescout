@@ -4,6 +4,8 @@ import type {
   Dashboard,
   PhotoScoutingResult,
   PlanBResult,
+  PowerPlan,
+  PowerPlanRequest,
   Shot,
   ShotRequest,
   Budget,
@@ -346,6 +348,14 @@ export function createApi(onUnauthorized: () => void = () => {}) {
        */
       refreshLogistics: (id: string) =>
         call<LogisticsReport>(`/api/locations/${encodeURIComponent(id)}/logistics`, { method: 'POST' }),
+    },
+    power: {
+      /**
+       * Whether a supply carries a lighting load. Arithmetic on the server, nothing stored: a load running
+       * three hours or more is sized at 125% (NEC 210.20(A)), the same as keeping a breaker at 80% of its
+       * rating. A planning estimate, not an electrical design.
+       */
+      plan: (body: PowerPlanRequest) => call<PowerPlan>('/api/power/plan', { method: 'POST', body }),
     },
     agreements: {
       /** A venue's location releases, newest version first. */

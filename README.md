@@ -87,7 +87,7 @@ These are counted from the repository or measured in live runs. Nothing is estim
 |---|---|
 | **840** | backend tests (JUnit 5, Mockito, WireMock, Testcontainers); 2 live smoke tests are skipped by default |
 | **306** | web app tests (Vitest, Testing Library) |
-| **133** | HTTP endpoints across 36 controllers |
+| **131** | HTTP endpoints across 38 controllers |
 | **30** | Flyway migrations; Hibernate only validates the schema |
 | **36** | film offices in the permit guide: all 33 London boroughs, plus New York City, Los Angeles and Paris |
 | **76 to 1** | spread of fit scores in a live Brooklyn diner run once scoring moved into code (asked for a number directly, the model gave nearly every venue 60) |
@@ -108,6 +108,7 @@ These are counted from the repository or measured in live runs. Nothing is estim
 | 🌧️ | **Weather and plan B** | Forecasts with a fallback provider, daily weather watch alerts, up to five cover sets per scene |
 | 🔊 | **Noise and services** | Noise risk against the scene's needs, nearest hospital, food, toilets and parking |
 | 🚚 | **Unit base and moves** | Car parks for the trucks, drive times between venues on the same day |
+| 🔌 | **Will the power hold?** | What the lamps draw against the board the recce recorded, with the 125% continuous-load rule and the circuits it fills |
 | ✉️ | **Outreach** | AI drafts the email to the owner, tracks sent and replied, flags follow-ups |
 | 📅 | **Schedule and call sheet** | Shoot days, clashes, day-out-of-days, a printable call sheet with a share link |
 | 💷 | **Budget and shot list** | Costs by category against a total, shots with size, camera bearing and time |
@@ -456,6 +457,8 @@ More on the schema and the entity relationships in [docs/architecture.md](docs/a
 | Logistics report cached on the venue | The public services are slow and limited. Reading the saved report avoids calling them again on every visit. |
 | Permit guide as a reviewed YAML file | Office details change. A file with sources and a review date can be corrected by a pull request and is validated at start-up. |
 | Dates on the shoot's own clock | Call times are local to the venue, so the calendar uses floating time and the reports use the venue's time zone. |
+| Power worked out in code, from numbers the user gives | Like the solar maths, no service is called. CineScout never guesses what a lamp draws: a wrong wattage would be worse than an empty field. |
+| The NEC cited only where it applies | The 125% continuous-load rule is North American. At 230 V the same 80% figure is used as a production margin and the answer says so, rather than implying a rule that was not checked. |
 
 ## Limitations
 
@@ -467,6 +470,11 @@ More on the schema and the entity relationships in [docs/architecture.md](docs/a
   so those venues need a pin set by hand.
 - **AI quota.** The watsonx Lite plan has a monthly token quota and 2 requests a second. When the quota runs out, AI
   features answer `503` until it renews.
+- **The power check is arithmetic, not a design.** It works from a circuit rating and a count that somebody typed in,
+  and it cannot know whether a circuit is shared with another tenant, what else is already on it, or what the board
+  really looks like. A qualified electrician makes any tie-in to a venue's supply. The 125% continuous-load rule is
+  cited from three secondary sources that agree on it; NFPA 70 itself is copyrighted and was not read, and BS 7671
+  was not read either, so nothing is claimed about what it requires.
 - **Public map services are rate-limited.** Overpass, Nominatim and OSRM are shared servers; heavy use needs your own.
 - **Permit guidance covers London, New York City, Los Angeles and Paris only.** The rest of the UK gets a pointer to
   the local council. It is guidance, not legal advice.

@@ -601,6 +601,36 @@ export interface UpdateOutreachRequest {
 }
 
 /** What one scouting run saved for a scene. */
+/** Whether a venue's supply carries a lighting load. Arithmetic only; nothing is stored. */
+export interface PowerPlan {
+  verdict: 'FITS' | 'TIGHT' | 'NEEDS_MORE_POWER' | 'NO_SUPPLY_RECORDED'
+  connectedWatts: number
+  continuousWatts: number
+  /** The supply current the 125% sizing rule asks for. */
+  requiredAmps: number
+  availableAmps: number
+  circuitsNeeded: number
+  /** Loads too big for one circuit, which need their own supply. */
+  unplaceable: string[]
+  shortfallWatts: number
+  explanation: string[]
+}
+
+/** One lamp on the load list: `continuous` means it runs three hours or more. */
+export interface PowerPlanLoad {
+  name: string
+  watts: number
+  quantity: number
+  continuous: boolean
+}
+
+export interface PowerPlanRequest {
+  volts: number
+  circuitAmps: number
+  circuitCount: number
+  loads: PowerPlanLoad[]
+}
+
 /** One answer on a venue's tech recce. */
 export interface RecceEntry {
   value: string | number | boolean
