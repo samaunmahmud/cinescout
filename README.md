@@ -85,8 +85,8 @@ These are counted from the repository or measured in live runs. Nothing is estim
 
 | | |
 |---|---|
-| **840** | backend tests (JUnit 5, Mockito, WireMock, Testcontainers); 2 live smoke tests are skipped by default |
-| **306** | web app tests (Vitest, Testing Library) |
+| **902** | backend tests (JUnit 5, Mockito, WireMock, Testcontainers); 2 live smoke tests are skipped by default |
+| **328** | web app tests (Vitest, Testing Library) |
 | **131** | HTTP endpoints across 38 controllers |
 | **30** | Flyway migrations; Hibernate only validates the schema |
 | **36** | film offices in the permit guide: all 33 London boroughs, plus New York City, Los Angeles and Paris |
