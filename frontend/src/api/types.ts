@@ -136,6 +136,70 @@ export interface SceneRequirements {
  * at those places are usually like, which is useful in pre-production and worthless the week
  * before.
  */
+/**
+ * How much rest the schedule leaves between one day's wrap and the next day's call.
+ *
+ * The hours are on the call sheet weeks before anybody works them, so a schedule that cannot be
+ * worked safely is visible in advance rather than noticed on the night.
+ */
+export interface Rest {
+  /** Every shoot day with its length, longest first. */
+  days: RestDay[];
+  /** Every gap between consecutive shoot days, shortest first. */
+  rests: RestGap[];
+  /** Runs of consecutive long days, which is the pattern rather than any single shift. */
+  runs: RestRun[];
+  overTwelve: number;
+  overFourteen: number;
+  /** Turnarounds under the ten hours collective agreements provide. */
+  breaches: number;
+  /** Turnarounds that clear ten on paper and not once the overnight move is counted. */
+  travelBreaks: number;
+  movesKnown: number;
+  /** Overnight moves with no route on record, left out rather than guessed at. */
+  movesUnknown: number;
+  summary: string;
+  limitation: string;
+}
+
+export interface RestDay {
+  date: string;
+  venue: string | null;
+  call: string;
+  wrap: string;
+  /** The day's length as a call sheet reads it, e.g. "15h 30m". */
+  hours: string;
+  minutes: number;
+  /** True when the wrap is the next morning: a night shoot, or a Friday into Saturday. */
+  overnight: boolean;
+  overTwelve: boolean;
+  overFourteen: boolean;
+}
+
+export interface RestGap {
+  fromDate: string;
+  toDate: string;
+  /** Wrap to call, which is what an agreement measures. */
+  onPaper: string;
+  onPaperMinutes: number;
+  /** The same less the overnight move, or null when no route is on record. */
+  afterMove: string | null;
+  afterMoveMinutes: number | null;
+  moveTaken: string | null;
+  fromVenue: string | null;
+  toVenue: string | null;
+  breachesFloor: boolean;
+  underTwelve: boolean;
+  travelBreaks: boolean;
+}
+
+export interface RestRun {
+  from: string;
+  to: string;
+  days: number;
+  longest: string;
+}
+
 export interface ScheduleRisk {
   shootDays: number;
   /** How many of them the weather can stop. */

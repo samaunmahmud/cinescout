@@ -38,6 +38,16 @@ export const problem = (status: number, title: string, detail?: string, extra: R
  * `POST /api/auth/login` answers with that same route (so logging in yields the account `me` returns) and
  * `POST /api/auth/logout` ends the session.
  */
+/** Matches a key against the default routes written with `:id` standing for one path segment. */
+function patterned(routes: Record<string, Handler>, key: string): Handler | undefined {
+  for (const [route, handler] of Object.entries(routes)) {
+    if (!route.includes(':')) continue
+    const pattern = new RegExp(`^${route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:[a-zA-Z]+/g, '[^/]+')}$`)
+    if (pattern.test(key)) return handler
+  }
+  return undefined
+}
+
 export function fakeServer(testRoutes: Record<string, Handler>, { loggedIn = false } = {}) {
   let session = loggedIn
   const noSession = () => problem(401, 'Unauthorized', 'Valid credentials are required')
@@ -46,6 +56,13 @@ export function fakeServer(testRoutes: Record<string, Handler>, { loggedIn = fal
     'POST /api/auth/logout': () => new Response(null, { status: 204 }),
     // The header's alert bell asks on every page; no alerts unless a test says otherwise.
     'GET /api/alerts/unread-count': () => json({ unread: 0 }),
+    // The schedule tab asks how much rest the schedule leaves; nothing to report unless a test
+    // says otherwise. A safety panel should not be hidden behind a click, so it asks on render.
+    'GET /api/projects/:id/schedule/rest': () =>
+      json({ days: [], rests: [], runs: [], overTwelve: 0, overFourteen: 0, breaches: 0, travelBreaks: 0,
+        movesKnown: 0, movesUnknown: 0,
+        summary: 'No shoot day has both a call and a wrap time yet, so there is nothing to measure.',
+        limitation: '' }),
     // The productions page opens with the dashboard; empty unless a test says otherwise.
     'GET /api/dashboard': () =>
       json({ totals: { productions: 0, scenes: 0, lockedScenes: 0, venuesInPlay: 0, followUps: 0 }, upcoming: [], freshFinds: [], activity: [] }),
@@ -76,7 +93,9 @@ export function fakeServer(testRoutes: Record<string, Handler>, { loggedIn = fal
     }
     ;(req.path.startsWith('/api/auth/') ? authRequests : req.path.startsWith('/api/alerts') ? alertRequests : requests).push(req)
     const key = `${req.method} ${req.path}`
-    const handler = sessionRoutes[key] ?? routes[key]
+    // Exact keys first, then the patterned defaults above: a default that applies to every project
+    // cannot name one, and spelling a fixture's id into shared test scaffolding would be worse.
+    const handler = sessionRoutes[key] ?? routes[key] ?? patterned(routes, key)
     if (!handler) {
       unrouted.push(`${req.method} ${req.path}`)
       throw new Error(`Unexpected request: ${req.method} ${req.path}`)

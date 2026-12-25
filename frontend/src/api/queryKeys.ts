@@ -23,6 +23,7 @@ export const queryKeys = {
     ['locations', 'project', projectId, status, page] as const,
   projectProgress: (projectId: string) => ['projects', 'progress', projectId] as const,
   projectSchedule: (projectId: string) => ['projects', 'schedule', projectId] as const,
+  projectScheduleRest: (projectId: string) => ['projects', 'schedule-rest', projectId] as const,
   projectScheduleRisk: (projectId: string, contingencyDays: number) =>
     ['projects', 'schedule-risk', projectId, contingencyDays] as const,
   projectMoves: (projectId: string) => ['projects', 'moves', projectId] as const,
