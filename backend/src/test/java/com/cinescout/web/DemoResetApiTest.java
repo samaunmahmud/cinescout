@@ -6,6 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.test.web.reactive.server.WebTestClient.ResponseSpec;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -57,6 +58,8 @@ class DemoResetApiTest extends ApiTest {
         create(demo, "/api/projects/" + project + "/budget/items",
                 Map.of("category", "VENUE", "label", "Pier fee", "amount", 1200, "locationId", venue));
         create(demo, "/api/scenes/" + scene + "/shots", Map.of("description", "Wide on the rail", "locationId", venue));
+        demo.put().uri("/api/projects/" + project + "/cast-terms").bodyValue(Map.of("cast", List.of(Map.of("name", "LOU", "dayRate", 350))))
+                .exchange().expectStatus().isNoContent();
         String saved = create(demo, "/api/library", Map.of("locationId", venue));
         jdbc.update("""
                 INSERT INTO outreach_drafts (location_id, created_by, subject, body, status, reply_token)
@@ -93,6 +96,7 @@ class DemoResetApiTest extends ApiTest {
         assertThat(json(demo.get().uri("/api/library").exchange().expectStatus().isOk()).path("items").findValuesAsText("id"))
                 .containsExactly(saved);
         assertThat(count("SELECT count(*) FROM budget_items WHERE location_id = ?::uuid", venue)).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM cast_terms WHERE project_id = ?::uuid", project)).isEqualTo(1);
         assertThat(count("SELECT count(*) FROM shots WHERE scene_id = ?::uuid", scene)).isEqualTo(1);
         assertThat(count("SELECT count(*) FROM outreach_drafts WHERE location_id = ?::uuid", venue)).isEqualTo(1);
         assertThat(count("SELECT count(*) FROM project_members WHERE project_id = ?::uuid", project)).isEqualTo(2);

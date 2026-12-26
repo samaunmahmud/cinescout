@@ -70,6 +70,7 @@ class DemoSnapshots {
             new Part("venue_availability", "location_id IN (" + OWNED_LOCATIONS + ")", user("set_by")),
             new Part("scene_covers", "scene_id IN (" + OWNED_SCENES + ")", user("added_by")),
             new Part("budget_items", "project_id IN (" + OWNED_PROJECTS + ")", user("added_by")),
+            new Part("cast_terms", "project_id IN (" + OWNED_PROJECTS + ")"),
             new Part("shots", "scene_id IN (" + OWNED_SCENES + ")", user("created_by")),
             new Part("activity", "project_id IN (" + OWNED_PROJECTS + ")", user("actor_id")),
             new Part("library_venues", "owner_id = ?", new Ref("source_location_id", "locations", false)));
