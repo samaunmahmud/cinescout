@@ -85,10 +85,10 @@ These are counted from the repository or measured in live runs. Nothing is estim
 
 | | |
 |---|---|
-| **1,220** | backend tests (JUnit 5, Mockito, WireMock, Testcontainers); 2 live smoke tests are skipped by default |
-| **389** | web app tests (Vitest, Testing Library), including an automated WCAG 2.1 AA pass over 11 pages and states |
-| **138** | HTTP endpoints across 39 controllers |
-| **33** | Flyway migrations; Hibernate only validates the schema |
+| **1,298** | backend tests (JUnit 5, Mockito, WireMock, Testcontainers); 2 live smoke tests are skipped by default |
+| **406** | web app tests (Vitest, Testing Library), including an automated WCAG 2.1 AA pass over 11 pages and states |
+| **141** | HTTP endpoints across 40 controllers |
+| **34** | Flyway migrations; Hibernate only validates the schema |
 | **36** | film offices in the permit guide: all 33 London boroughs, plus New York City, Los Angeles and Paris |
 | **76 to 1** | spread of fit scores in a live Brooklyn diner run once scoring moved into code (asked for a number directly, the model gave nearly every venue 60) |
 | **6 / 12** | distinct venues found in one live run each for a Brooklyn rooftop and a London warehouse scene |
@@ -115,6 +115,7 @@ These are counted from the repository or measured in live runs. Nothing is estim
 | 🌉 | **Will the trucks fit?** | The drive times come from a car profile, so every company move is checked against the unit's own vehicles: height, width and weight limits along the route, with what blocks the grip truck named. A limit it cannot read is reported, never dropped, and a road nobody has surveyed is "not known", never "clear" |
 | 🌧️ | **Will the schedule survive the weather?** | Every exterior day is scored against fifteen years of archive for the same calendar window at that venue, and the schedule's losses come out as an exact Poisson-binomial distribution rather than an average nobody can plan against: how often you lose none, how often you blow through the contingency, and the contingency that is enough four times in five. A climatology, not a forecast, and it says so on its face. Days with a cover set cost nothing; days counted as exterior only because the setting could not be read are shown as assumptions |
 | 🛏️ | **Can this schedule be worked?** | The weather is one way a schedule fails; the hours are the other, and they are on the call sheet weeks beforehand. Turnaround between each wrap and the next call against the ten to twelve hours collective agreements provide — with the **overnight unit move taken off**, because the clock starts at wrap and stops at call, so travel sits inside it as though it were rest. Plus days past twelve and fourteen hours, and runs of long days in a row, which is the pattern rather than any single shift. It never scores anybody's fatigue: mapping a spreadsheet onto sleep research would be dressing a guess in somebody else's evidence. And it says on every report that these are the most rest available rather than the rest taken, because the journey between base and bed is not known here. [docs/can-this-schedule-be-worked.md](docs/can-this-schedule-be-worked.md) |
+| 🔀 | **What order should we shoot in?** | Cast are usually paid for the days they wait between their first and last, and the shooting order decides how many there are. This finds the order with the least waiting on the dates you already have, keeping to bookings, availability, ten hours' rest and the dates each actor can work. Exact up to 20 days; past that it gives the best found and a floor no order can beat. Checked against a constraint solver and a published problem. [docs/shoot-order.md](docs/shoot-order.md) |
 | ✉️ | **Outreach** | AI drafts the email to the owner, tracks sent and replied, flags follow-ups |
 | 📅 | **Schedule and call sheet** | Shoot days, clashes, day-out-of-days, a printable call sheet with a share link |
 | 💷 | **Budget and shot list** | Costs by category against a total, shots with size, camera bearing and time |
@@ -139,6 +140,7 @@ The screenshots show a made-up production with invented venues.
 | ![A scene with its requirements and venues](docs/screenshots/light-scene.jpg) | ![A scene in the dark theme](docs/screenshots/dark-scene.jpg) |
 | ![A venue with its fit score](docs/screenshots/light-venue.jpg) | ![A venue in the dark theme](docs/screenshots/dark-venue.jpg) |
 | ![The schedule](docs/screenshots/light-schedule.jpg) | ![The budget](docs/screenshots/light-budget.jpg) |
+| ![The shooting order with the least waiting](docs/screenshots/light-shoot-order.jpg) | |
 | ![The call sheet](docs/screenshots/light-callsheet.jpg) | ![The login page](docs/screenshots/login.jpg) |
 
 <p align="center">
@@ -208,7 +210,8 @@ flowchart LR
 
 1. Backend: `mvn -B -ntp verify` on Java 21, with Docker for Testcontainers.
 2. Web: `npm ci`, lint (oxlint), tests and a production build on Node 22.
-3. Docker image builds for the backend, the web app and the single-container Render image.
+3. The Python references for the tides and the shooting order, against their committed fixtures.
+4. Docker image builds for the backend, the web app and the single-container Render image.
 
 ## Getting started
 
@@ -413,7 +416,7 @@ come a page at a time (`?page=`, `?size=` up to 100). Another user's resource is
 | Scouting | `POST /scenes/{id}/parse`, `POST /projects/{id}/scenes/parse`, `POST /scenes/{id}/scout` |
 | Locations | `POST`/`GET /scenes/{id}/locations`, `GET`/`PUT`/`DELETE /locations/{id}`, `PUT /locations/{id}/coordinates`, `PUT /locations/{id}/contact`, `GET /projects/{id}/locations[/export]` |
 | Logistics | `POST`/`GET /locations/{id}/logistics`, `POST /projects/{id}/logistics`, `GET /locations/{id}/permit`, `GET /projects/{id}/moves` |
-| Planning | `GET /projects/{id}/schedule`, `GET`/`PUT /locations/{id}/availability`, `GET`/`POST /scenes/{id}/covers`, `GET`/`POST /scenes/{id}/shots`, `GET`/`PUT /projects/{id}/budget` |
+| Planning | `GET /projects/{id}/schedule`, `GET /projects/{id}/schedule/order`, `POST /projects/{id}/schedule/dates`, `PUT /projects/{id}/cast-terms`, `GET`/`PUT /locations/{id}/availability`, `GET`/`POST /scenes/{id}/covers`, `GET`/`POST /scenes/{id}/shots`, `GET`/`PUT /projects/{id}/budget` |
 | Outreach | `POST /locations/{id}/outreach-drafts/generate`, `GET /locations/{id}/outreach-drafts`, `GET`/`PUT`/`DELETE /outreach-drafts/{id}`, `POST /outreach-drafts/{id}/follow-up` |
 | Files | `GET`/`POST /locations/{id}/photos`, `GET`/`POST /locations/{id}/agreements`, `GET /agreements/{id}/file` |
 | Library | `GET /library`, `GET /library/tags`, `POST /scenes/{id}/locations/from-library` |
@@ -436,7 +439,7 @@ cinescout/
 │       │   ├── service/             business logic and access checks
 │       │   └── web/                 REST controllers, error handling
 │       ├── main/resources/
-│       │   ├── db/migration/        Flyway V1 to V30
+│       │   ├── db/migration/        Flyway V1 to V34
 │       │   └── permits/             filming offices
 │       └── test/                    JUnit, WireMock, Testcontainers
 ├── frontend/                        React web app
@@ -505,6 +508,10 @@ More on the schema and the entity relationships in [docs/architecture.md](docs/a
   wind, not heat, fog or light. Fifteen years of record is a backward-looking estimate on a distribution that is
   moving. [docs/schedule-risk.md](docs/schedule-risk.md) sets out how each number is reached and what was checked
   against what.
+- **The shooting order counts waiting, not everything.** It prices every held day at the full rate, moves whole days and
+  never splits one, and knows nothing of weather, permits, travel or performance. On shoots of more than 20 movable
+  days it cannot prove its order is the best, and says how much better one could be.
+  [docs/shoot-order.md](docs/shoot-order.md) lists what it does not know.
 
 <p align="center">
   Built by Samaun Mahmud · Computer Science (AI), Brunel University London
