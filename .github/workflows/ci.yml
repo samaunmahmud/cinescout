@@ -60,6 +60,25 @@ jobs:
       - run: npm test
       - run: npm run build # type-checks as well
 
+  tides:
+    name: Tide reference
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      # UTide is the independent implementation the tide engine's astronomy is held to: the
+      # constituent speeds derived from Doodson numbers are checked against its own table.
+      - run: pip install "utide==0.4.0" "numpy<3"
+      - name: Check the engine against UTide and the fixtures
+        run: python3 tools/tide_reference.py
+      - name: The committed fixtures must match what the reference produces
+        run: |
+          python3 tools/tide_reference.py --write
+          git diff --exit-code -- docs/tides/worked-example.json
+
   images:
     name: Docker images
     runs-on: ubuntu-latest
