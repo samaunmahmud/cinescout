@@ -85,9 +85,9 @@ These are counted from the repository or measured in live runs. Nothing is estim
 
 | | |
 |---|---|
-| **840** | backend tests (JUnit 5, Mockito, WireMock, Testcontainers); 2 live smoke tests are skipped by default |
-| **348** | web app tests (Vitest, Testing Library), including an automated WCAG 2.1 AA pass over 11 pages and states |
-| **133** | HTTP endpoints across 36 controllers |
+| **1,132** | backend tests (JUnit 5, Mockito, WireMock, Testcontainers); 2 live smoke tests are skipped by default |
+| **370** | web app tests (Vitest, Testing Library), including an automated WCAG 2.1 AA pass over 11 pages and states |
+| **133** | HTTP endpoints across 38 controllers |
 | **30** | Flyway migrations; Hibernate only validates the schema |
 | **36** | film offices in the permit guide: all 33 London boroughs, plus New York City, Los Angeles and Paris |
 | **76 to 1** | spread of fit scores in a live Brooklyn diner run once scoring moved into code (asked for a number directly, the model gave nearly every venue 60) |
