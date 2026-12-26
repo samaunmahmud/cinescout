@@ -79,6 +79,20 @@ jobs:
           python3 tools/tide_reference.py --write
           git diff --exit-code -- docs/tides/worked-example.json
 
+  shoot-order:
+    name: Shooting order reference
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      # OR-Tools is the independent solver the shooting-order engine is held to.
+      - run: pip install "ortools==9.15.6755"
+      - name: Solve every worked example again and compare with the committed file
+        run: python3 tools/shoot_order_reference.py
+
   images:
     name: Docker images
     runs-on: ubuntu-latest

@@ -1,4 +1,4 @@
-import type { LocationStatus, OutreachFilter, ProjectStatus } from './types'
+import type { LocationStatus, OutreachFilter, ProjectStatus, ShootOrderOptions } from './types'
 
 /**
  * React Query cache keys, one place so invalidation matches what was cached. A `...List` key covers every cached
@@ -26,6 +26,8 @@ export const queryKeys = {
   projectScheduleRest: (projectId: string) => ['projects', 'schedule-rest', projectId] as const,
   projectScheduleRisk: (projectId: string, contingencyDays: number) =>
     ['projects', 'schedule-risk', projectId, contingencyDays] as const,
+  /** Under the schedule's own key, so whatever changes the schedule also asks for its order again. */
+  shootOrder: (projectId: string, options: ShootOrderOptions) => ['projects', 'schedule', projectId, 'order', options] as const,
   projectMoves: (projectId: string) => ['projects', 'moves', projectId] as const,
   callSheetLink: (projectId: string) => ['projects', 'call-sheet-link', projectId] as const,
   activity: (projectId: string, kind: string | null, page: number) => ['projects', 'activity', projectId, kind, page] as const,

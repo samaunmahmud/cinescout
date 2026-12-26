@@ -228,6 +228,75 @@ export interface ScheduleRisk {
   attribution: string;
 }
 
+export interface ShootOrderOptions {
+  /** Days whose work must stay where it is, as ISO dates. */
+  keep: string[]
+  /** Finish a venue before going anywhere else. */
+  venuesTogether: boolean
+  /** Whether somebody held across days off is paid for those too. */
+  payDaysOff: boolean
+}
+
+/** What one of the cast is paid a day, and when they can work; null for what has not been said. */
+export interface CastTerms {
+  name: string
+  dayRate: number | null
+  availableFrom: string | null
+  availableUntil: string | null
+}
+
+export interface SceneMove {
+  sceneId: string
+  /** The dates the scene is expected to have now. */
+  from: { start: string | null; end: string | null }
+  to: { start: string | null; end: string | null }
+}
+
+/** The order to shoot in that keeps the cast waiting least, beside the order the schedule has now. */
+export interface ShootOrder {
+  /**
+   * BEST: proven, no allowed order costs less. FOUND: the best found on a shoot too long to be sure. NO_ORDER: proven,
+   * the rules leave none. UNKNOWN: too long to be sure, and today's order breaks a rule, so there was nothing to start from.
+   */
+  status: 'BEST' | 'FOUND' | 'NO_ORDER' | 'UNKNOWN' | 'TOO_BIG' | 'NOTHING_TO_ORDER'
+  /** Money once everybody who could be kept waiting has a day rate; days of waiting until then. */
+  measure: 'MONEY' | 'DAYS'
+  currency: string
+  costNow: number
+  /** Null when there is no order. */
+  costThen: number | null
+  /** What no allowed order can go below. */
+  floor: number
+  /** The cheapest there is if the unit may leave a venue and come back; null when not asked, impossible or not known. */
+  costApart: number | null
+  /** The rules today's order breaks, in plain English. */
+  brokenNow: string[]
+  days: ShootOrderDay[]
+  cast: ShootOrderPerson[]
+  /** What to send back to take the order; empty when nothing should move. */
+  moves: SceneMove[]
+  /** Shoot days with no call or wrap, so the rest around them was not checked. */
+  daysWithoutTimes: number
+}
+
+export interface ShootOrderDay {
+  date: string
+  scenes: { id: string; sceneNumber: number | null; title: string }[]
+  cast: string[]
+  /** The day whose work the order puts on this date; the date itself when it stays. */
+  takesFrom: string
+  /** Why the day's work was left where it is; null when it was free to move. */
+  fixed: 'KEPT' | 'VENUE_BOOKED' | null
+}
+
+export interface ShootOrderPerson extends CastTerms {
+  works: number
+  waitsNow: number
+  waitsThen: number
+  /** False for somebody with one day, whom no order can keep waiting. */
+  mayWait: boolean
+}
+
 export interface ScheduleRiskDay {
   date: string;
   venue: string | null;

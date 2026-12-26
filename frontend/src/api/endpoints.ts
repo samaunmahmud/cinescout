@@ -67,6 +67,10 @@ import type {
   Rest,
   Schedule,
   ScheduleRisk,
+  CastTerms,
+  SceneMove,
+  ShootOrder,
+  ShootOrderOptions,
   SceneRequest,
   ScoutFilters,
   TagCount,
@@ -167,6 +171,17 @@ export function createApi(onUnauthorized: () => void = () => {}) {
         call<ScheduleRisk>(
           `/api/projects/${encodeURIComponent(id)}/schedule/risk?contingencyDays=${encodeURIComponent(contingencyDays)}`,
         ),
+      /** The order that keeps the cast waiting least, beside the one the schedule has. Changes nothing. */
+      shootOrder: (id: string, { keep, venuesTogether, payDaysOff }: ShootOrderOptions) =>
+        call<ShootOrder>(
+          `/api/projects/${encodeURIComponent(id)}/schedule/order?venuesTogether=${venuesTogether}&payDaysOff=${payDaysOff}${keep.map((date) => `&keep=${date}`).join('')}`,
+        ),
+      /** Gives scenes new dates, all or none; 409 when one no longer has the dates it is moving from. */
+      moveScenes: (id: string, moves: SceneMove[]) =>
+        call<void>(`/api/projects/${encodeURIComponent(id)}/schedule/dates`, { method: 'POST', body: { moves } }),
+      /** Sets the terms of the cast named; everybody else keeps theirs. */
+      setCastTerms: (id: string, cast: CastTerms[]) =>
+        call<void>(`/api/projects/${encodeURIComponent(id)}/cast-terms`, { method: 'PUT', body: { cast } }),
       /** The project's activity log, newest first; `kind` null means every kind. */
       activity: (id: string, kind: ActivityKind | null, page = 0) =>
         call<Page<Activity>>(`/api/projects/${encodeURIComponent(id)}/activity?${kind ? `kind=${kind}&` : ''}${pageQuery(page)}`),
