@@ -1,6 +1,6 @@
 import type { Moves, Schedule, ScheduledScene } from '../api/types'
 import { CompanyMoves } from './CompanyMoves'
-import { movesOn } from '../lib/moves'
+import { carbonOn, movesOn } from '../lib/moves'
 import { dayConditions, formatDate, formatDay } from '../lib/format'
 import { timeWindow } from '../lib/availability'
 
@@ -49,7 +49,7 @@ export function CallSheet({
             </span>
           </h3>
           <Scenes scenes={day.scenes} />
-          {moves && <CompanyMoves sheet moves={movesOn(moves, day.date)} warnAfterMinutes={moves.warnAfterMinutes} />}
+          {moves && <CompanyMoves sheet moves={movesOn(moves, day.date)} warnAfterMinutes={moves.warnAfterMinutes} carbon={carbonOn(moves, day.date)} />}
         </section>
       ))}
 

@@ -1,8 +1,11 @@
 package com.cinescout.logistics;
 
 import com.cinescout.domain.AcousticSensitivity;
+import com.cinescout.logistics.noise.NoiseDay;
 import com.cinescout.logistics.places.PlaceKind;
 import com.cinescout.logistics.solar.SceneLight;
+import com.cinescout.logistics.shadow.ShadowDay;
+import com.cinescout.logistics.solar.MoonDay;
 import com.cinescout.logistics.solar.SolarDay;
 import com.cinescout.logistics.weather.WeatherPlan.Basis;
 
@@ -29,8 +32,10 @@ public record LogisticsReport(
         String timeZone,
         ShootWindow shootWindow,
         Solar solar,
+        Shadow shadow,
         Weather weather,
         Environment environment,
+        QuietHours quietHours,
         UnitBase unitBase,
         List<String> notes,
         List<String> attribution
@@ -60,8 +65,21 @@ public record LogisticsReport(
     /**
      * @param timeOfDay  the scene's time of day as the parser extracted it; null if not parsed
      * @param sceneLight how that was read; null if it names no natural light, and then no scene windows
+     * @param moonDays   the moon on each shoot day, for a scene shot in the dark; empty for a daylight scene and
+     *                   null in reports made before it was added
      */
-    public record Solar(String timeOfDay, SceneLight sceneLight, List<SolarDay> days) {
+    public record Solar(String timeOfDay, SceneLight sceneLight, List<SolarDay> days, List<MoonDay> moonDays) {
+    }
+
+    /**
+     * Whether the sun actually reaches the venue, once the buildings around it are taken into account.
+     * Null in reports made before it was added.
+     *
+     * @param radiusMeters  how far around the venue buildings were looked for
+     * @param buildingsUsed how many of them said enough about their height to cast a shadow
+     * @param days          one entry per shoot day
+     */
+    public record Shadow(SectionStatus status, String message, int radiusMeters, int buildingsUsed, List<ShadowDay> days) {
     }
 
     public record Weather(SectionStatus status, String message, List<WeatherDay> days) {
@@ -107,6 +125,16 @@ public record LogisticsReport(
     }
 
     public enum NoiseLevel { LOW, MEDIUM, HIGH }
+
+    /**
+     * When the nearby sources are expected to be heard on each shoot day, and the stretches left clear for
+     * dialogue. Null in reports made before it was added.
+     *
+     * @param minQuietMinutes the shortest gap counted as a quiet window
+     * @param days            one entry per shoot day, in order
+     */
+    public record QuietHours(SectionStatus status, String message, int minQuietMinutes, List<NoiseDay> days) {
+    }
 
     /**
      * Where the trucks could park: open car parks, roadside bays and rest areas within {@code radiusMeters}, the
