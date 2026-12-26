@@ -15,6 +15,7 @@ import { useCanEdit } from '../components/projectRole'
 import { CompanyMoves } from '../components/CompanyMoves'
 import { ScheduleWeather } from '../components/ScheduleWeather'
 import { CanThisBeWorked } from '../components/CanThisBeWorked'
+import { ShootOrderPanel } from '../components/ShootOrderPanel'
 import { carbonOn, movesOn } from '../lib/moves'
 import { Stripboard } from './Stripboard'
 
@@ -115,6 +116,7 @@ export function ScheduleSection({ projectId }: { projectId: string }) {
                 <Day titleId="day-unscheduled" title="Not scheduled yet" scenes={schedule.data.unscheduled} dated={false} projectId={projectId} />
               )}
               <CastDays schedule={schedule.data} />
+              {schedule.data.days.length > 0 && <ShootOrderPanel projectId={projectId} />}
               {schedule.data.days.length > 0 && <ScheduleWeather projectId={projectId} />}
               {/* The weather is one way a schedule fails. This is the other, and it is on the call
                   sheet weeks beforehand rather than in the forecast. */}
