@@ -31,6 +31,9 @@ export const recceGroups: RecceGroup[] = [
     questions: [
       { name: 'sockets', label: 'Sockets', kind: 'whole', min: 0, max: 200, hint: 'Usable wall sockets in the shooting space.' },
       { name: 'threePhase', label: 'Three-phase supply', kind: 'yesNo' },
+      { name: 'supplyVolts', label: 'Supply voltage (V)', kind: 'whole', min: 100, max: 250, hint: '230 in the UK, 120 in North America.' },
+      { name: 'circuitAmps', label: 'Circuit rating (A)', kind: 'whole', min: 1, max: 400, hint: "One circuit's breaker, as marked on the board." },
+      { name: 'circuitCount', label: 'Circuits for the production', kind: 'whole', min: 0, max: 200, hint: 'How many of them the production may actually use.' },
       { name: 'powerNotes', label: 'Power notes', kind: 'text', maxLength: 500, hint: 'Where the board is, who has the key, generator space.' },
     ],
   },

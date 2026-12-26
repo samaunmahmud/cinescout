@@ -8,17 +8,23 @@ import com.cinescout.dto.PageResponse;
 import com.cinescout.dto.ProjectProgressResponse;
 import com.cinescout.dto.ProjectResponse;
 import com.cinescout.dto.ScheduleResponse;
+import com.cinescout.dto.RestResponse;
+import com.cinescout.dto.ScheduleRiskResponse;
 import com.cinescout.dto.UpdateProjectRequest;
 import com.cinescout.ratelimit.RateLimit;
 import com.cinescout.ratelimit.RateLimiter;
 import com.cinescout.security.AuthenticatedUser;
 import com.cinescout.service.MovesService;
 import com.cinescout.service.ProjectService;
+import com.cinescout.service.RestService;
+import com.cinescout.service.ScheduleRiskService;
 import com.cinescout.service.ScheduleService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +36,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,17 +47,23 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/projects")
+@Validated
 @Tag(name = "Projects", description = "A film or production. A project's location area is where its scenes are scouted.")
 class ProjectController {
 
     private final ProjectService projects;
     private final ScheduleService schedules;
+    private final ScheduleRiskService scheduleRisk;
+    private final RestService rest;
     private final MovesService moves;
     private final RateLimiter limits;
 
-    ProjectController(ProjectService projects, ScheduleService schedules, MovesService moves, RateLimiter limits) {
+    ProjectController(ProjectService projects, ScheduleService schedules, ScheduleRiskService scheduleRisk,
+                      RestService rest, MovesService moves, RateLimiter limits) {
         this.projects = projects;
         this.schedules = schedules;
+        this.scheduleRisk = scheduleRisk;
+        this.rest = rest;
         this.moves = moves;
         this.limits = limits;
     }
@@ -110,6 +123,30 @@ class ProjectController {
     @GetMapping("/{projectId}/schedule")
     Mono<ScheduleResponse> schedule(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID projectId) {
         return schedules.schedule(user.id(), projectId);
+    }
+
+    @Operation(summary = "Ask whether the schedule survives its own weather",
+            description = "For every exterior shoot day with a confirmed venue, how often the weather at that place stopped work on the same "
+                    + "dates in earlier years, and what that adds up to across the schedule: the days you would expect to lose, the chance of "
+                    + "needing more contingency than you have, and the days most worth a cover set. A climatology, not a forecast: useful in "
+                    + "pre-production, worthless the week before.")
+    @GetMapping("/{projectId}/schedule/risk")
+    Mono<ScheduleRiskResponse> scheduleRisk(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID projectId,
+                                            @RequestParam(defaultValue = "0") @Min(0) @Max(60) int contingencyDays) {
+        // Reading several years of archive per venue is many calls to a free service; it counts
+        // against the same fair-use budget as the rest of the logistics work.
+        return limits.acquire(RateLimit.LOOKUPS, user.id())
+                .then(scheduleRisk.assess(user.id(), projectId, contingencyDays));
+    }
+
+    @Operation(summary = "Ask whether the schedule can actually be worked",
+            description = "How much rest the schedule leaves between each day's wrap and the next day's call, measured against "
+                    + "the ten to twelve hours collective agreements provide, with the overnight unit move taken off where a route "
+                    + "is already on record. Also the days past twelve and fourteen hours, and runs of long days in a row. Nothing "
+                    + "is looked up: a safety report does not spend the project's routing budget.")
+    @GetMapping("/{projectId}/schedule/rest")
+    Mono<RestResponse> rest(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID projectId) {
+        return rest.rest(user.id(), projectId);
     }
 
     /** Deletes the project with all its scenes, locations and drafts. */

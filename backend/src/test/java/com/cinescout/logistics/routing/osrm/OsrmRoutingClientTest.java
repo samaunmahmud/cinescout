@@ -27,6 +27,7 @@ class OsrmRoutingClientTest {
 
     private static final String ROUTE = """
             {"code":"Ok","routes":[{"legs":[{"steps":[],"weight":1286.6,"summary":"","duration":1284.7,"distance":7790.7}],
+              "geometry":"_p~iF~ps|U_ulLnnqC_mqNvxq`@",
               "weight_name":"routability","weight":1286.6,"duration":1284.7,"distance":7790.7}],
              "waypoints":[{"location":[-0.147152,51.541489],"name":"","distance":56.27},
                           {"location":[-0.074135,51.507956],"name":"Tower Bridge Approach","distance":123.54}]}""";
@@ -49,12 +50,31 @@ class OsrmRoutingClientTest {
     }
 
     @Test
-    void theDriveIsReadAndAskedForLongitudeFirstWithoutTheRouteItself() {
+    void theDriveIsReadAndAskedForLongitudeFirstWithTheRoutesShape() {
         stub(200, ROUTE);
 
-        assertThat(client().drive(CAMDEN, TOWER_BRIDGE).block()).isEqualTo(new Route(7790.7, 1284.7));
+        Route route = client().drive(CAMDEN, TOWER_BRIDGE).block();
+        assertThat(route).isNotNull();
+        assertThat(route.distanceMeters()).isEqualTo(7790.7);
+        assertThat(route.durationSeconds()).isEqualTo(1284.7);
+        // The shape is asked for because the clearance check needs to know which roads the unit
+        // drives along; the drive time alone cannot say whether a lorry fits under them.
+        assertThat(route.shape()).hasSize(3).first().isEqualTo(new GeoPoint(38.5, -120.2));
         api.verify(getRequestedFor(urlPathEqualTo("/route/v1/driving/-0.146400,51.541300;-0.075900,51.508100"))
-                .withQueryParam("overview", equalTo("false")).withQueryParam("steps", equalTo("false")));
+                .withQueryParam("overview", equalTo("simplified"))
+                .withQueryParam("geometries", equalTo("polyline"))
+                .withQueryParam("steps", equalTo("false")));
+    }
+
+    @Test
+    void aShapeThatCannotBeReadCostsTheShapeAndNotTheDrive() {
+        // The drive time is the thing the schedule needs; a broken geometry must not take it away.
+        stub(200, ROUTE.replace("_p~iF~ps|U_ulLnnqC_mqNvxq`@", "_p~iF~ps|"));
+
+        Route route = client().drive(CAMDEN, TOWER_BRIDGE).block();
+        assertThat(route).isNotNull();
+        assertThat(route.distanceMeters()).isEqualTo(7790.7);
+        assertThat(route.shape()).isEmpty();
     }
 
     @Test
