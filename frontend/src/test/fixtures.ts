@@ -163,6 +163,56 @@ export function logisticsReport(overrides: Partial<LogisticsReport> = {}): Logis
           ],
         },
       ],
+      moonDays: [
+        {
+          date: '2026-09-28',
+          moonrise: '2026-09-28T19:26:00-04:00',
+          moonset: '2026-09-28T09:01:00-04:00',
+          illuminationPercent: 92,
+          phase: 'Waning gibbous',
+          moonlitDarkness: [
+            { start: '2026-09-28T00:00:00-04:00', end: '2026-09-28T06:22:00-04:00' },
+            { start: '2026-09-28T19:26:00-04:00', end: '2026-09-29T00:00:00-04:00' },
+          ],
+          moonPath: [
+            { at: '2026-09-28T22:00:00-04:00', azimuth: 89.2, altitude: 27.7, compass: 'E', text: 'Moon from E (89°), 28° high at 22:00' },
+          ],
+          summary: 'Waning gibbous, 92% lit: moonlight after dark 00:00 to 06:22 and 19:26 to 00:00.',
+        },
+      ],
+    },
+    shadow: {
+      status: 'OK',
+      message: null,
+      radiusMeters: 200,
+      buildingsUsed: 12,
+      days: [
+        {
+          date: '2026-09-28',
+          sunOnTheSpot: [{ start: '2026-09-28T11:05:00-04:00', end: '2026-09-28T15:40:00-04:00' }],
+          inShade: [
+            { start: '2026-09-28T06:33:00-04:00', end: '2026-09-28T11:05:00-04:00' },
+            { start: '2026-09-28T15:40:00-04:00', end: '2026-09-28T18:07:00-04:00' },
+          ],
+          sunMinutes: 275,
+          shadeMinutes: 419,
+          atMoments: [
+            {
+              at: '2026-09-28T07:00:00-04:00',
+              sunUp: true,
+              inShade: true,
+              blockedBy: '75 Ninth Avenue',
+              text: 'In the shadow of 75 Ninth Avenue at 07:00 (28.0 m, 34 m away)',
+            },
+            { at: '2026-09-28T13:00:00-04:00', sunUp: true, inShade: false, blockedBy: null, text: 'Sun on the spot at 13:00, from S' },
+          ],
+          blockers: [
+            { name: '75 Ninth Avenue', heightMeters: 28, heightEstimated: false, distanceMeters: 34, minutes: 272 },
+            { name: 'an unnamed building', heightMeters: 12, heightEstimated: true, distanceMeters: 61, minutes: 147 },
+          ],
+          summary: '4h 35m of sun on the spot and 6h 59m in the shade of a building, mostly 75 Ninth Avenue.',
+        },
+      ],
     },
     weather: {
       status: 'OK',
@@ -195,6 +245,51 @@ export function logisticsReport(overrides: Partial<LogisticsReport> = {}): Logis
       nearbyServices: [
         { kind: 'HOSPITAL', name: 'Interfaith Medical Center', distanceMeters: 1900, latitude: 40.6786, longitude: -73.9446 },
         { kind: 'PARKING', name: null, distanceMeters: 240, latitude: null, longitude: null },
+      ],
+    },
+    quietHours: {
+      status: 'OK',
+      message: null,
+      minQuietMinutes: 15,
+      days: [
+        {
+          date: '2026-09-28',
+          dayShape: 'WEEKDAY',
+          shootWindow: { start: '07:00', end: '19:00' },
+          shootWindowAssumed: false,
+          sources: [
+            {
+              kind: 'MAJOR_ROAD',
+              name: 'Atlantic Avenue',
+              distanceMeters: 120,
+              windows: [{ start: '07:00', end: '19:00' }],
+              allDay: true,
+              assumed: true,
+              basis: 'No daily rhythm assumed: it could be heard at any hour.',
+            },
+          ],
+          quiet: [],
+          coveredMinutes: 720,
+        },
+        {
+          date: '2026-09-29',
+          dayShape: 'SUNDAY',
+          shootWindow: { start: '08:00', end: '18:00' },
+          shootWindowAssumed: true,
+          sources: [
+            {
+              kind: 'CONSTRUCTION',
+              name: 'Site hoarding',
+              distanceMeters: 90,
+              windows: [],
+              allDay: false,
+              assumed: true,
+              basis: 'No noisy building work is permitted on a Sunday under the hours councils publish.',
+            },
+          ],
+          quiet: [{ start: '08:00', end: '18:00' }],
+          coveredMinutes: 0,
+        },
       ],
     },
     unitBase: {

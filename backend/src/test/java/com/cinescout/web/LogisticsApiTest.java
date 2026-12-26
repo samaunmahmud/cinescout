@@ -9,6 +9,8 @@ import com.cinescout.logistics.geocoding.Geocoder;
 import com.cinescout.logistics.places.Place;
 import com.cinescout.logistics.places.PlaceKind;
 import com.cinescout.logistics.places.PlacesClient;
+import com.cinescout.logistics.shadow.Building;
+import com.cinescout.logistics.shadow.BuildingsClient;
 import com.cinescout.logistics.weather.DailyWeather;
 import com.cinescout.logistics.weather.WeatherClient;
 import com.cinescout.logistics.weather.WeatherSeries;
@@ -48,7 +50,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * The logistics endpoints end to end (HTTP, security, the real service, PostgreSQL) with only the outside
- * providers (weather, wind at height, places, geocoding) replaced by mocks. No AI keys are set: logistics must
+ * providers (weather, wind at height, places, buildings, geocoding) replaced by mocks. No AI keys are set: logistics must
  * not need them.
  */
 @SpringBootTest(properties = {
@@ -65,6 +67,7 @@ class LogisticsApiTest extends ApiTest {
     @MockitoBean WeatherClient weather;
     @MockitoBean WindAtHeightClient windAtHeight;
     @MockitoBean PlacesClient places;
+    @MockitoBean BuildingsClient buildings;
     @MockitoBean Geocoder geocoder;
 
     private final LocalDate today = LocalDate.now(ZoneOffset.UTC);
@@ -75,6 +78,9 @@ class LogisticsApiTest extends ApiTest {
         when(weather.forecastDaysBack()).thenReturn(30);
         when(weather.attribution()).thenReturn("Weather by Test");
         when(places.attribution()).thenReturn("Map by Test");
+        when(buildings.attribution()).thenReturn(""); // nothing fetched by default, so nothing to credit
+        when(buildings.radiusMeters()).thenReturn(200);
+        when(buildings.around(any())).thenReturn(Mono.just(List.of()));
         when(places.unitBaseRadiusMeters()).thenReturn(1_000);
         when(geocoder.attribution()).thenReturn("Geocoding by Test");
         when(weather.forecast(any(), any(), any())).thenAnswer(call -> Mono.just(series(call.getArgument(1), call.getArgument(2))));
@@ -216,6 +222,56 @@ class LogisticsApiTest extends ApiTest {
     }
 
     @Test
+    void theShadowSectionSaysWhetherTheSunReachesTheSpotItself() {
+        Account ada = register("Ada");
+        // A 60 m tower whose near wall is 15 m south of the venue: nothing gets past it in New York in winter,
+        // and little in summer.
+        when(buildings.attribution()).thenReturn("Buildings by Test");
+        when(buildings.around(any())).thenReturn(Mono.just(List.of(tower())));
+
+        JsonNode report = refreshed(ada, locatedVenue(ada));
+        JsonNode shadow = report.path("shadow");
+
+        assertThat(shadow.path("status").asText()).isEqualTo("OK");
+        assertThat(shadow.path("buildingsUsed").asInt()).isEqualTo(1);
+        assertThat(shadow.path("radiusMeters").asInt()).isEqualTo(200);
+        assertThat(shadow.path("days")).hasSize(3);
+        JsonNode day = shadow.path("days").get(0);
+        assertThat(day.path("shadeMinutes").asInt()).isPositive();
+        assertThat(day.path("blockers").get(0).path("name").asText()).isEqualTo("One Test Plaza");
+        assertThat(day.path("blockers").get(0).path("distanceMeters").asInt()).isBetween(10, 30);
+        assertThat(day.path("summary").asText()).contains("One Test Plaza");
+        assertThat(texts(report.path("attribution"))).contains("Buildings by Test");
+    }
+
+    @Test
+    void theRestOfTheReportStillComesBackWhenTheBuildingsCannotBeFetched() {
+        Account ada = register("Ada");
+        when(buildings.around(any()))
+                .thenReturn(Mono.error(new LogisticsException(Kind.RATE_LIMITED, "Overpass returned HTTP 429")));
+
+        JsonNode report = refreshed(ada, locatedVenue(ada));
+
+        assertThat(report.path("shadow").path("status").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(report.path("shadow").path("message").asText()).isNotBlank();
+        assertThat(report.path("shadow").path("days")).isEmpty();
+        assertThat(report.path("solar").path("days")).hasSize(3);
+        assertThat(report.path("weather").path("status").asText()).isEqualTo("OK");
+    }
+
+    /** A square tower 30 m a side, its near wall 15 m due south of the venue. */
+    private static Building tower() {
+        double north = -45 / 111_320.0;
+        double size = 30 / 111_320.0;
+        double east = size / Math.cos(Math.toRadians(40.7128));
+        return new Building("One Test Plaza", List.of(
+                new GeoPoint(40.7128 + north - size / 2, -74.006 - east / 2),
+                new GeoPoint(40.7128 + north - size / 2, -74.006 + east / 2),
+                new GeoPoint(40.7128 + north + size / 2, -74.006 + east / 2),
+                new GeoPoint(40.7128 + north + size / 2, -74.006 - east / 2)), 60, 0, false);
+    }
+
+    @Test
     void theWeatherIsForecastWithWarningsForTheScene() {
         Account ada = register("Ada");
 
@@ -248,6 +304,40 @@ class LogisticsApiTest extends ApiTest {
         assertThat(environment.path("noiseSources").get(0).path("advice").asText()).contains("timetable");
         assertThat(environment.path("nearbyServices").get(0).path("kind").asText()).isEqualTo("HOSPITAL");
         assertThat(environment.path("nearbyServices").get(0).path("distanceMeters").asInt()).isEqualTo(2_000);
+    }
+
+    @Test
+    void theQuietHoursCoverEveryShootDayAndSayWhereTheHoursCameFrom() {
+        Account ada = register("Ada");
+
+        JsonNode quietHours = refreshed(ada, locatedVenue(ada)).path("quietHours");
+
+        assertThat(quietHours.path("status").asText()).isEqualTo("OK");
+        assertThat(quietHours.path("minQuietMinutes").asInt()).isEqualTo(15);
+        assertThat(quietHours.path("days")).hasSize(3);
+
+        JsonNode first = quietHours.path("days").get(0);
+        assertThat(first.path("date").asText()).isEqualTo(today.plusDays(1).toString());
+        // The venue's only noise source is a railway, which keeps no hours: nothing is left clear.
+        assertThat(first.path("sources")).hasSize(1);
+        assertThat(first.path("sources").get(0).path("kind").asText()).isEqualTo("RAILWAY");
+        assertThat(first.path("sources").get(0).path("allDay").asBoolean()).isTrue();
+        assertThat(first.path("sources").get(0).path("assumed").asBoolean()).isTrue();
+        assertThat(first.path("sources").get(0).path("basis").asText()).isNotBlank();
+        assertThat(first.path("quiet")).isEmpty();
+        assertThat(first.path("coveredMinutes").asLong()).isPositive();
+    }
+
+    @Test
+    void withTheMapServiceDownTheQuietHoursHaveNothingToWorkFrom() {
+        when(places.around(any())).thenReturn(Mono.error(new LogisticsException(Kind.RATE_LIMITED, "Overpass returned HTTP 429")));
+        Account ada = register("Ada");
+
+        JsonNode quietHours = refreshed(ada, locatedVenue(ada)).path("quietHours");
+
+        assertThat(quietHours.path("status").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(quietHours.path("message").asText()).contains("could not be looked up");
+        assertThat(quietHours.path("days")).isEmpty();
     }
 
     @Test

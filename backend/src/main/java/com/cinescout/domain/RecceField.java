@@ -14,6 +14,9 @@ import java.util.Set;
 public enum RecceField {
     SOCKETS("sockets", Kind.WHOLE, 0, 200, null),
     THREE_PHASE("threePhase", Kind.YES_NO, 0, 0, null),
+    SUPPLY_VOLTS("supplyVolts", Kind.WHOLE, 100, 250, null),
+    CIRCUIT_AMPS("circuitAmps", Kind.WHOLE, 1, 400, null),
+    CIRCUIT_COUNT("circuitCount", Kind.WHOLE, 0, 200, null),
     POWER_NOTES("powerNotes", Kind.TEXT, 0, 500, null),
     CEILING_HEIGHT_M("ceilingHeightM", Kind.DECIMAL, 1, 50, null),
     LOAD_IN_ROUTE("loadInRoute", Kind.TEXT, 0, 500, null),
