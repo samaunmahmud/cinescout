@@ -131,6 +131,119 @@ export interface SceneRequirements {
 }
 
 /** A project's shoot as a calendar: the scenes by the day their shoot starts, and where each will be shot. */
+/**
+ * Whether the schedule survives its own weather: a climatology, not a forecast. What those weeks
+ * at those places are usually like, which is useful in pre-production and worthless the week
+ * before.
+ */
+/**
+ * How much rest the schedule leaves between one day's wrap and the next day's call.
+ *
+ * The hours are on the call sheet weeks before anybody works them, so a schedule that cannot be
+ * worked safely is visible in advance rather than noticed on the night.
+ */
+export interface Rest {
+  /** Every shoot day with its length, longest first. */
+  days: RestDay[];
+  /** Every gap between consecutive shoot days, shortest first. */
+  rests: RestGap[];
+  /** Runs of consecutive long days, which is the pattern rather than any single shift. */
+  runs: RestRun[];
+  overTwelve: number;
+  overFourteen: number;
+  /** Turnarounds under the ten hours collective agreements provide. */
+  breaches: number;
+  /** Turnarounds that clear ten on paper and not once the overnight move is counted. */
+  travelBreaks: number;
+  movesKnown: number;
+  /** Overnight moves with no route on record, left out rather than guessed at. */
+  movesUnknown: number;
+  summary: string;
+  limitation: string;
+}
+
+export interface RestDay {
+  date: string;
+  venue: string | null;
+  call: string;
+  wrap: string;
+  /** The day's length as a call sheet reads it, e.g. "15h 30m". */
+  hours: string;
+  minutes: number;
+  /** True when the wrap is the next morning: a night shoot, or a Friday into Saturday. */
+  overnight: boolean;
+  overTwelve: boolean;
+  overFourteen: boolean;
+}
+
+export interface RestGap {
+  fromDate: string;
+  toDate: string;
+  /** Wrap to call, which is what an agreement measures. */
+  onPaper: string;
+  onPaperMinutes: number;
+  /** The same less the overnight move, or null when no route is on record. */
+  afterMove: string | null;
+  afterMoveMinutes: number | null;
+  moveTaken: string | null;
+  fromVenue: string | null;
+  toVenue: string | null;
+  breachesFloor: boolean;
+  underTwelve: boolean;
+  travelBreaks: boolean;
+}
+
+export interface RestRun {
+  from: string;
+  to: string;
+  days: number;
+  longest: string;
+}
+
+export interface ScheduleRisk {
+  shootDays: number;
+  /** How many of them the weather can stop. */
+  exteriorDays: number;
+  /** How many of those have a cover set, so a washout costs nothing. */
+  coveredDays: number;
+  /** Days counted as exterior only because the setting could not be read. */
+  assumedExterior: number;
+  contingencyDays: number;
+  /** Days you would expect to lose, on the record. */
+  expectedLost: number;
+  /** The chance of needing more than the contingency allows, 0 to 1. */
+  overrunChance: number;
+  /** Contingency days that would make it safe four times in five. */
+  needForEighty: number;
+  /** And nineteen in twenty. */
+  needForNinety: number;
+  /** The chance of losing exactly 0, 1, 2 ... days. */
+  distribution: number[];
+  riskiest: ScheduleRiskDay[];
+  /** Of those, the ones with no cover set yet. */
+  worthCovering: ScheduleRiskDay[];
+  /** Days whose record is too short to put a figure on. */
+  thinEvidence: ScheduleRiskDay[];
+  summary: string;
+  attribution: string;
+}
+
+export interface ScheduleRiskDay {
+  date: string;
+  venue: string | null;
+  setting: string | null;
+  covered: boolean;
+  /** The share of comparable days in the record that were unworkable; null when unknown. */
+  washoutPercent: number | null;
+  low: number | null;
+  /** A wide gap to `low` means a short record, not a volatile place. */
+  high: number | null;
+  years: number;
+  /** True when counted as exterior only because the setting could not be read. */
+  assumed: boolean;
+  why: string | null;
+}
+
 export interface Schedule {
   /** Earliest first; each day's scenes in script order. */
   days: { date: string; scenes: ScheduledScene[] }[]
@@ -601,6 +714,36 @@ export interface UpdateOutreachRequest {
 }
 
 /** What one scouting run saved for a scene. */
+/** Whether a venue's supply carries a lighting load. Arithmetic only; nothing is stored. */
+export interface PowerPlan {
+  verdict: 'FITS' | 'TIGHT' | 'NEEDS_MORE_POWER' | 'NO_SUPPLY_RECORDED'
+  connectedWatts: number
+  continuousWatts: number
+  /** The supply current the 125% sizing rule asks for. */
+  requiredAmps: number
+  availableAmps: number
+  circuitsNeeded: number
+  /** Loads too big for one circuit, which need their own supply. */
+  unplaceable: string[]
+  shortfallWatts: number
+  explanation: string[]
+}
+
+/** One lamp on the load list: `continuous` means it runs three hours or more. */
+export interface PowerPlanLoad {
+  name: string
+  watts: number
+  quantity: number
+  continuous: boolean
+}
+
+export interface PowerPlanRequest {
+  volts: number
+  circuitAmps: number
+  circuitCount: number
+  loads: PowerPlanLoad[]
+}
+
 /** One answer on a venue's tech recce. */
 export interface RecceEntry {
   value: string | number | boolean
@@ -756,6 +899,68 @@ export interface SolarDay {
   sunPath?: SunPosition[] | null
 }
 
+/** Whether the sun actually reaches the venue on one shoot day, once the buildings are taken into account. */
+export interface ShadowDay {
+  date: string
+  sunOnTheSpot: TimeWindow[]
+  inShade: TimeWindow[]
+  sunMinutes: number
+  shadeMinutes: number
+  atMoments: SpotCheck[]
+  blockers: ShadowBlocker[]
+  /** The day in one line. */
+  summary: string
+}
+
+/** What the spot has at one moment of the scene's own time. */
+export interface SpotCheck {
+  at: string
+  sunUp: boolean
+  inShade: boolean
+  /** The building in the way, or null when the sun reaches the spot. */
+  blockedBy: string | null
+  text: string
+}
+
+/** A building that takes light off the spot. */
+export interface ShadowBlocker {
+  name: string
+  heightMeters: number
+  /** True when the height was worked out from the number of floors, not a measured tag. */
+  heightEstimated: boolean
+  distanceMeters: number
+  minutes: number
+}
+
+/** The moon on one shoot day, for a scene shot in the dark. */
+export interface MoonDay {
+  date: string
+  /** Null when the moon does not rise (or set) that day. */
+  moonrise: string | null
+  moonset: string | null
+  /** How much of the disc is lit in the middle of the night this day leads into. */
+  illuminationPercent: number
+  /** "Waxing gibbous", "Full moon"... */
+  phase: string
+  /** When the moon is up and the sun is more than 6 degrees down. */
+  moonlitDarkness: TimeWindow[]
+  /** Where the moon is at the same moments as the sun's path. */
+  moonPath: MoonPosition[]
+  /** The phase, the light and the hours in one line. */
+  summary: string
+}
+
+/** The moon at one moment, seen from the venue. */
+export interface MoonPosition {
+  at: string
+  azimuth: number
+  /** Degrees above the horizon; negative below it. */
+  altitude: number
+  compass: string
+  /** "Moon from SW (225°), 18° high at 23:00". */
+  text: string
+}
+
 /** The sun at one moment, seen from the venue. */
 export interface SunPosition {
   /** Local time with offset. */
@@ -876,7 +1081,21 @@ export interface LogisticsReport {
   timeZone: string
   /** `assumed`: the scene has no dates, so the coming week was used; `truncated`: only the window's start is covered. */
   shootWindow: { start: string; end: string; assumed: boolean; truncated: boolean }
-  solar: { timeOfDay: string | null; sceneLight: SceneLight | null; days: SolarDay[] }
+  solar: {
+    timeOfDay: string | null
+    sceneLight: SceneLight | null
+    days: SolarDay[]
+    /** The moon on each shoot day; empty for a daylight scene and missing in older reports. */
+    moonDays?: MoonDay[] | null
+  }
+  /** Whether the buildings around the venue shade it; missing in reports made before it was added. */
+  shadow?: {
+    status: SectionStatus
+    message: string | null
+    radiusMeters: number
+    buildingsUsed: number
+    days: ShadowDay[]
+  } | null
   weather: { status: SectionStatus; message: string | null; days: WeatherDay[] }
   environment: {
     status: SectionStatus
@@ -1045,10 +1264,26 @@ export interface PublicCallSheet {
 
 /** Company moves: on days with several venues, the drive from each to the next. */
 export interface Moves {
-  days: { date: string; moves: Move[] }[]
+  days: { date: string; moves: Move[]; carbon: MoveCarbon | null }[]
   /** Moves longer than this are flagged tooLong. */
   warnAfterMinutes: number
   attribution: string
+  /** What the whole schedule's moves cost the air, or null if none could be worked out. */
+  carbon: MoveCarbon | null
+}
+
+/**
+ * The travel line of a carbon report: the one most tools leave at zero. Worked out from the road
+ * distance and the UK government's published conversion factors.
+ */
+export interface MoveCarbon {
+  kilograms: number
+  kilometres: number
+  /** What was assumed to be moving, e.g. "4 cars and 2 vans". Always shown: it is the only guess in the sum. */
+  convoy: string
+  /** kg CO2e the same journey would save with electric cars. */
+  savingIfElectric: number
+  text: string
 }
 
 export interface Move {
@@ -1064,6 +1299,45 @@ export interface Move {
   kilometres: number | null
   tooLong: boolean
   /** "Starlite Diner to Neon Spoon Cafe: 21 min, 7.8 km by road". */
+  text: string
+  /** What this move costs the air, or null when there is no distance to work it from. */
+  carbon: MoveCarbon | null
+  /** Whether the unit's vehicles fit along the drive, or null when the move was not checked. */
+  clearance: MoveClearance | null
+}
+
+/**
+ * Whether the unit's vehicles fit along a move.
+ *
+ * The drive itself is worked out with a car profile, which knows nothing about a four-metre grip
+ * truck, so this is the check the app owes its own routing.
+ *
+ * `found: 0` means nobody has surveyed the road, not that it is clear — which is why an unchecked
+ * move is `null` and an empty one is `UNKNOWN`, never `CLEAR`.
+ */
+export interface MoveClearance {
+  verdict: 'BLOCKED' | 'TIGHT' | 'UNKNOWN' | 'CLEAR'
+  /** How many limits are recorded along the route. */
+  found: number
+  /** How many of them somebody has to go and look at. */
+  toCheck: number
+  /** Worst first. */
+  limits: MoveLimit[]
+  text: string
+}
+
+export interface MoveLimit {
+  sort: 'HEIGHT' | 'WIDTH' | 'WEIGHT'
+  verdict: 'BLOCKED' | 'TIGHT' | 'UNKNOWN' | 'CLEAR'
+  road: string | null
+  /** Metres for height and width, tonnes for weight; null when the tag carries no figure. */
+  limit: number | null
+  /** The tag's own text, so an unreadable one can be looked up and fixed in OpenStreetMap. */
+  raw: string
+  /** True when this is the structure's clearance rather than a posted sign. */
+  physical: boolean
+  latitude: number
+  longitude: number
   text: string
 }
 
