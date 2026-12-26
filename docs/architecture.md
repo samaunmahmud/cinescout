@@ -75,6 +75,21 @@ erDiagram
   marked `UNAVAILABLE` or `PARTIAL`. Places are tried once (a busy Overpass server answers slowly, and
   retrying only adds to its load); weather and geocoding are retried. A venue without coordinates is
   geocoded from its address, or its name in the project's area, and the result is kept.
+- **The aerial section reads the wind at the height the shot is flown at**, not at the 10 metres a
+  forecast is measured at. Open-Meteo reports wind speed at 10, 80, 120 and 180 m and gusts at 10 m only;
+  between two reported levels the speed is interpolated on a logarithm of height, which follows the surface
+  layer's roughly logarithmic profile and never leaves the band it sits in. Outside the reported levels
+  nothing is extrapolated. Gusts aloft are not forecast at all: the 10 m gust factor is carried up, which
+  overstates them (gust factor falls with height), and the figure is labelled an estimate wherever it is
+  shown. An hour is grounded when the estimated gust at the flight height meets the aircraft's published
+  in-flight limit, or when the 10 m wind is over its lower take-off limit; the four-fifths mark that makes an
+  hour marginal rather than flyable is a planning reserve chosen here, not a rule from anywhere. The limits
+  are the user's to set (on the project, beside the weather thresholds), because manufacturers measure them
+  in still air at sea level and say so. Hourly wind at height is forecast only, with no archive behind it, so
+  shoot days past the forecast's reach are left out rather than filled in from an earlier year. The section
+  says nothing about whether a flight is permitted: CineScout holds no airspace data, and the report says so
+  and points at the NATS UAS restriction zone service.
+
 - **Noise risk is a rule of thumb from the map**, not a measurement: each nearby source (airport, railway,
   major road, construction, school, nightlife...) scores its loudness plus its proximity within a
   kind-specific radius; the location's risk is the loudest source, shifted by the scene's acoustic

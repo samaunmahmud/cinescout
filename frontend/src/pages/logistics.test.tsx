@@ -119,7 +119,8 @@ describe("a location's logistics", () => {
     expect(await screen.findByRole('list', { name: 'About this report' })).toHaveTextContent('The scene has no shoot dates yet')
     const light = screen.getByRole('region', { name: 'Light' })
     expect(light).toHaveTextContent('which names no natural light')
-    expect(within(light).getAllByRole('columnheader')).toHaveLength(6)
+    const [sunTable] = within(light).getAllByRole('table')
+    expect(within(sunTable).getAllByRole('columnheader')).toHaveLength(6)
     const weather = screen.getByRole('region', { name: 'Weather' })
     expect(weather).toHaveTextContent('Some shoot days could not be looked up')
     expect(weather).toHaveTextContent(`Too far ahead to forecast: as recorded on ${formatDate('2025-09-28')}`)
@@ -141,12 +142,139 @@ describe("a location's logistics", () => {
     expect(within(unitBase).queryByRole('list')).not.toBeInTheDocument()
   })
 
+  it('say whether the aerial unit can fly, hour by hour, at the height the shot is flown at', async () => {
+    serverFor(() => location({ logistics: logisticsReport() }))
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    const aerial = await screen.findByRole('region', { name: 'Aerial unit' })
+    expect(aerial).toHaveTextContent('DJI Inspire 3, flown at 100 m')
+    expect(aerial).toHaveTextContent('50 km/h (14 m/s) in flight')
+    expect(aerial).toHaveTextContent('43 km/h (12 m/s) to take off and land')
+
+    // The day is judged by its worst hour, and still lists the window it has.
+    const day = within(aerial).getByLabelText(formatDate('2026-09-28'))
+    expect(day).toHaveTextContent('Grounded')
+    expect(within(aerial).getByRole('list', { name: `Flying windows on ${formatDate('2026-09-28')}` })).toHaveTextContent(
+      '06:00–07:00 · Flyable',
+    )
+
+    // Both heights side by side: the 10 m wind a weather app shows, and the wind the aircraft is actually in.
+    const rows = within(aerial).getAllByRole('row')
+    expect(within(rows[0]).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
+      'Hour', 'At 10 m', 'At 100 m', 'Gusts at 100 m', 'Verdict',
+    ])
+    expect([...rows[3].children].map((c) => c.textContent)).toEqual(['08:00', '40 km/h', '65 km/h', '98 km/h', 'Grounded'])
+    // An hour the forecast said nothing about is not given a verdict.
+    expect([...rows[4].children].map((c) => c.textContent)).toEqual(['09:00', '—', '—', '—', 'Not forecast'])
+
+    expect(within(aerial).getByRole('list', { name: 'What these figures are and are not' })).toHaveTextContent(
+      'NATS UAS restriction zone service',
+    )
+  })
+
+  it('flag a shot flown above the Open Category ceiling as needing an authorisation', async () => {
+    const high = logisticsReport()
+    serverFor(() => location({ logistics: { ...high, aerial: { ...high.aerial!, heightMeters: 150, aboveOpenCategoryCeiling: true } } }))
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    expect(await screen.findByRole('region', { name: 'Aerial unit' })).toHaveTextContent(
+      '150 m is above the Open Category’s 120 m (400 ft) ceiling',
+    )
+  })
+
+  it('show no aerial panel at all for a production that flies no aerial unit', async () => {
+    serverFor(() => location({ logistics: logisticsReport({ aerial: null }) }))
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    expect(await screen.findByRole('region', { name: 'Weather' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Aerial unit' })).not.toBeInTheDocument()
+  })
+
+  it('say when the wind forecast could not be reached, without dropping what the unit flies', async () => {
+    const report = logisticsReport()
+    serverFor(() =>
+      location({
+        logistics: {
+          ...report,
+          aerial: { ...report.aerial!, status: 'UNAVAILABLE', message: 'The wind forecast could not be reached; try again later.', days: [] },
+        },
+      }),
+    )
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    const aerial = await screen.findByRole('region', { name: 'Aerial unit' })
+    expect(aerial).toHaveTextContent('The wind forecast could not be reached; try again later.')
+    expect(aerial).toHaveTextContent('DJI Inspire 3')
+    expect(within(aerial).queryByRole('table')).not.toBeInTheDocument()
+  })
+
   it('ask for a refresh of a report made before unit bases were looked up', async () => {
     serverFor(() => location({ logistics: logisticsReport({ unitBase: undefined }) }))
     renderApp('/locations/l1?tab=logistics')
     await logIn()
 
     expect(await screen.findByRole('region', { name: 'Unit base' })).toHaveTextContent('Refresh it to see sites nearby')
+  })
+
+  it('say when during each shoot day the sources nearby are expected, and what is left for dialogue', async () => {
+    serverFor(() => location({ logistics: logisticsReport() }))
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    const panel = await screen.findByRole('region', { name: 'Quiet windows' })
+    const days = within(panel).getByRole('list', { name: 'Quiet windows by day' })
+
+    // A main road runs all day, so there is nothing clear to offer.
+    expect(within(days).getByText(/No clear window/)).toBeInTheDocument()
+    expect(within(days).getByText(/any hour/)).toBeInTheDocument()
+
+    // The Sunday has a building site that is not working, so the whole assumed day is clear.
+    expect(within(days).getByText(/08:00–18:00 \(10 h\)/)).toBeInTheDocument()
+    expect(within(days).getByText(/Not expected today: Site hoarding/)).toBeInTheDocument()
+    expect(within(days).getByText(/shooting 08:00–18:00 \(assumed\)/)).toBeInTheDocument()
+  })
+
+  it('say the quiet windows are assumptions rather than a measurement', async () => {
+    serverFor(() => location({ logistics: logisticsReport() }))
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    const panel = await screen.findByRole('region', { name: 'Quiet windows' })
+    expect(panel).toHaveTextContent('not a measurement here')
+    expect(panel).toHaveTextContent('listen on the recce')
+    // One of the fixture's days has no call and wrap time, so the panel explains what it assumed instead.
+    expect(panel).toHaveTextContent('working day of 08:00 to 18:00')
+  })
+
+  it('ask for a refresh of a report made before quiet windows were worked out', async () => {
+    serverFor(() => location({ logistics: logisticsReport({ quietHours: undefined }) }))
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    expect(await screen.findByRole('region', { name: 'Quiet windows' })).toHaveTextContent('Refresh it to see them')
+  })
+
+  it('explain the quiet windows cannot be worked out when the map is down', async () => {
+    serverFor(() =>
+      location({
+        logistics: logisticsReport({
+          quietHours: {
+            status: 'UNAVAILABLE',
+            message: 'The quiet windows need the places around the venue, which could not be looked up; try again later.',
+            minQuietMinutes: 15,
+            days: [],
+          },
+        }),
+      }),
+    )
+    renderApp('/locations/l1?tab=logistics')
+    await logIn()
+
+    expect(await screen.findByRole('region', { name: 'Quiet windows' })).toHaveTextContent('could not be looked up')
   })
 
   it('explain a venue that cannot be found on the map', async () => {

@@ -2,12 +2,20 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { queryKeys } from '../api/queryKeys'
 import type {
+  Aerial,
+  AerialDay,
+  FlyingVerdict,
+  DayShape,
   Location,
   LogisticsReport,
+  MoonDay,
+  NoiseDay,
+  ShadowDay,
   NoiseLevel,
   PlaceKind,
   SceneLight,
   SectionStatus,
+  QuietHours,
   SolarDay,
   UnitBase,
   UnitBaseSite,
@@ -15,11 +23,23 @@ import type {
   WeatherDay,
 } from '../api/types'
 import { useSession } from '../auth/context'
-import { CloudSun, Sun, Sunset, Trees, Truck, type LucideIcon } from 'lucide-react'
+import { CloudSun, Ear, Plane, Sun, Sunset, Trees, Truck, type LucideIcon } from 'lucide-react'
 import { EmptyState, Section } from '../components/surfaces'
 import { Badge, Button, ErrorAlert, Spinner } from '../components/ui'
 import { formatDate, formatShootWindow } from '../lib/format'
-import { formatDaylight, formatDistance, localTime, temperatureRange, timeWindow } from '../lib/logisticsFormat'
+import {
+  clockTime,
+  formatDaylight,
+  formatDistance,
+  formatSpan,
+  hourWindow,
+  localTime,
+  temperatureRange,
+  timeWindow,
+  wallMinutes,
+  wallWindow,
+  windLimit,
+} from '../lib/logisticsFormat'
 import { useCanEdit } from '../components/projectRole'
 
 /** The report shape this page understands (LogisticsReport.VERSION on the server). */
@@ -132,9 +152,12 @@ function Report({ report }: { report: LogisticsReport }) {
         </ul>
       )}
       <Light solar={report.solar} />
+      {report.shadow && <Shade shadow={report.shadow} />}
       <Weather weather={report.weather} />
       <Surroundings environment={report.environment} />
+      <QuietWindows quietHours={report.quietHours} />
       <UnitBaseSites unitBase={report.unitBase} />
+      <AerialUnit aerial={report.aerial} />
       {report.attribution.length > 0 && (
         <footer className="text-xs text-subtle">
           {report.attribution.map((credit) => (
@@ -146,7 +169,14 @@ function Report({ report }: { report: LogisticsReport }) {
   )
 }
 
-const panelIcons: Record<string, LucideIcon> = { Light: Sunset, Weather: CloudSun, Surroundings: Trees, 'Unit base': Truck }
+const panelIcons: Record<string, LucideIcon> = {
+  Light: Sunset,
+  Weather: CloudSun,
+  Surroundings: Trees,
+  'Quiet windows': Ear,
+  'Unit base': Truck,
+  'Aerial unit': Plane,
+}
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   const Icon = panelIcons[title]
@@ -173,6 +203,115 @@ function SectionMessage({ status, message }: { status: SectionStatus; message: s
 }
 
 const windows = (list: SolarDay['goldenHours'], day: string) => (list.length === 0 ? '—' : list.map((w) => timeWindow(w, day)).join(', '))
+
+const formatMinutes = (minutes: number) => (minutes === 0 ? 'None' : formatDaylight(minutes))
+
+/**
+ * Whether the sun actually reaches the venue, once the buildings around it are taken into account. A scout
+ * stands in the street to find this out; here it comes from the map.
+ */
+function Shade({ shadow }: { shadow: NonNullable<LogisticsReport['shadow']> }) {
+  if (shadow.status !== 'OK') {
+    return (
+      <Panel title="Sun on the spot">
+        <p className="text-sm text-muted">{shadow.message ?? 'Not available right now; refresh later.'}</p>
+      </Panel>
+    )
+  }
+  return (
+    <Panel title="Sun on the spot">
+      <p className="text-sm text-muted">
+        Whether the buildings around the venue stand between it and the sun, from {shadow.buildingsUsed}{' '}
+        {shadow.buildingsUsed === 1 ? 'building' : 'buildings'} within {shadow.radiusMeters} m that say how tall they are.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs tracking-wide text-subtle uppercase">
+            <tr>
+              <th scope="col" className="py-2 pr-4 font-medium">Day</th>
+              <th scope="col" className="py-2 pr-4 font-medium">Sun on the spot</th>
+              <th scope="col" className="py-2 pr-4 font-medium">In shade</th>
+              <th scope="col" className="py-2 font-medium">What blocks it</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line-soft">
+            {shadow.days.map((day: ShadowDay) => (
+              <tr key={day.date}>
+                <th scope="row" className="py-2 pr-4 font-medium whitespace-nowrap">{formatDate(day.date)}</th>
+                <td className="py-2 pr-4">
+                  <span className="block whitespace-nowrap">{formatMinutes(day.sunMinutes)}</span>
+                  <span className="block text-xs text-graphite">{windows(day.sunOnTheSpot, day.date)}</span>
+                </td>
+                <td className="py-2 pr-4">
+                  <span className="block whitespace-nowrap">{formatMinutes(day.shadeMinutes)}</span>
+                  <span className="block text-xs text-graphite">{windows(day.inShade, day.date)}</span>
+                </td>
+                <td className="py-2 text-xs text-graphite">
+                  {day.blockers.length === 0
+                    ? '—'
+                    : day.blockers.slice(0, 3).map((blocker) => (
+                        <span key={blocker.name} className="block">
+                          {blocker.name}, {blocker.heightMeters} m{blocker.heightEstimated ? ' (from its floors)' : ''},{' '}
+                          {blocker.distanceMeters} m away · {formatDaylight(blocker.minutes)}
+                        </span>
+                      ))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {shadow.days[0]?.atMoments.length ? (
+        <ul className="space-y-1 text-sm" aria-label="During the scene">
+          {shadow.days[0].atMoments.map((moment) => (
+            <li key={moment.at} className={moment.inShade ? 'text-cue-ink' : undefined}>{moment.text}</li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="text-xs text-muted">
+        Building outlines and heights from OpenStreetMap, where a height is often missing or estimated from the
+        number of floors. The ground is taken as level, and trees and scaffolding are not on the map.
+      </p>
+    </Panel>
+  )
+}
+
+/**
+ * The moon on each shoot day. Only shown for a scene shot in the dark, where it is the light the crew has
+ * when the sun has gone.
+ */
+function Moon({ days }: { days: MoonDay[] }) {
+  return (
+    <div className="mt-6 space-y-2">
+      <h4 className="text-xs font-medium tracking-wide text-subtle uppercase">Moon</h4>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs tracking-wide text-subtle uppercase">
+            <tr>
+              <th scope="col" className="py-2 pr-4 font-medium">Day</th>
+              <th scope="col" className="py-2 pr-4 font-medium">Phase</th>
+              <th scope="col" className="py-2 pr-4 font-medium">Moonrise</th>
+              <th scope="col" className="py-2 pr-4 font-medium">Moonset</th>
+              <th scope="col" className="py-2 font-medium">Moonlight after dark</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line-soft">
+            {days.map((day) => (
+              <tr key={day.date}>
+                <th scope="row" className="py-2 pr-4 font-medium whitespace-nowrap">{formatDate(day.date)}</th>
+                <td className="py-2 pr-4 whitespace-nowrap">{day.phase}, {day.illuminationPercent}% lit</td>
+                <td className="py-2 pr-4">{day.moonrise ? localTime(day.moonrise, day.date) : 'None'}</td>
+                <td className="py-2 pr-4">{day.moonset ? localTime(day.moonset, day.date) : 'None'}</td>
+                <td className="py-2">{windows(day.moonlitDarkness, day.date)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted">The moon's times are worked out here from the date and the position, like the sun's.</p>
+    </div>
+  )
+}
 
 function Light({ solar }: { solar: LogisticsReport['solar'] }) {
   const sceneLight = solar.sceneLight && sceneLightLabels[solar.sceneLight]
@@ -223,6 +362,7 @@ function Light({ solar }: { solar: LogisticsReport['solar'] }) {
           </tbody>
         </table>
       </div>
+      {(solar.moonDays?.length ?? 0) > 0 && <Moon days={solar.moonDays!} />}
     </Panel>
   )
 }
@@ -334,6 +474,124 @@ function Surroundings({ environment }: { environment: LogisticsReport['environme
 const areaFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
 
 /** How big a site is, where the map says: its spaces, else its outline rounded to 100 m². */
+const dayShapeLabels: Record<DayShape, string> = {
+  WEEKDAY: 'Weekday',
+  SATURDAY: 'Saturday',
+  SUNDAY: 'Sunday',
+  BANK_HOLIDAY: 'Bank holiday',
+}
+
+/**
+ * When the nearby sources are expected to be heard on each shoot day, and what is left for dialogue.
+ *
+ * The hours are assumptions about each kind of source, not measurements at the venue, so the panel says that
+ * plainly and shows the reasoning behind every source it lists.
+ */
+function QuietWindows({ quietHours }: { quietHours: QuietHours | null | undefined }) {
+  if (!quietHours) {
+    return (
+      <Panel title="Quiet windows">
+        <p className="text-sm text-muted">
+          This report was made before CineScout worked out quiet windows. Refresh it to see them.
+        </p>
+      </Panel>
+    )
+  }
+  return (
+    <Panel title="Quiet windows">
+      <p className="text-sm text-muted">
+        When the sources nearby are likely to be heard during the shooting day, and the stretches of{' '}
+        {formatSpan(quietHours.minQuietMinutes)} or more with none of them. These are the usual hours for each kind of
+        source, not a measurement here: listen on the recce before you plan a dialogue scene around them.
+      </p>
+      {quietHours.days.some((day) => day.shootWindowAssumed) && (
+        <p className="text-sm text-muted">
+          The scene has no call and wrap time, so the days marked assumed are worked out over a working day of 08:00 to
+          18:00. Set the scene's call and wrap for the hours you will actually be there.
+        </p>
+      )}
+      <SectionMessage status={quietHours.status} message={quietHours.message} />
+      {quietHours.status === 'OK' && quietHours.days.length === 0 && (
+        <p className="text-sm text-muted">No shoot days to work out.</p>
+      )}
+      {quietHours.days.length > 0 && (
+        <ol aria-label="Quiet windows by day" className="space-y-4">
+          {quietHours.days.map((day) => (
+            <QuietDay key={day.date} day={day} />
+          ))}
+        </ol>
+      )}
+    </Panel>
+  )
+}
+
+function QuietDay({ day }: { day: NoiseDay }) {
+  const heard = day.sources.filter((source) => source.windows.length > 0 || source.allDay)
+  const silent = day.sources.filter((source) => source.windows.length === 0 && !source.allDay)
+  const shootMinutes = wallMinutes(day.shootWindow)
+  return (
+    <li className="space-y-2 rounded-md border border-line-soft px-4 py-3">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <h4 className="font-medium text-ink">{formatDate(day.date)}</h4>
+        <span className="text-xs uppercase tracking-wide text-subtle">{dayShapeLabels[day.dayShape]}</span>
+        <span className="text-sm text-muted">
+          shooting {wallWindow(day.shootWindow)}
+          {day.shootWindowAssumed && ' (assumed)'}
+        </span>
+      </div>
+
+      {day.quiet.length > 0 ? (
+        <p className="text-sm text-ink">
+          <Badge tone="green">Clear</Badge>{' '}
+          <span className="sr-only">Quiet windows: </span>
+          {day.quiet.map((window) => `${wallWindow(window)} (${formatSpan(wallMinutes(window))})`).join(', ')}
+        </p>
+      ) : (
+        <p className="text-sm text-ink">
+          <Badge tone="red">No clear window</Badge>{' '}
+          Something is expected throughout the shooting day. Plan for ADR, or move the dialogue to another location.
+        </p>
+      )}
+
+      {heard.length > 0 && (
+        <ul aria-label={`Expected during ${formatDate(day.date)}`} className="space-y-1 text-sm">
+          {heard.map((source, i) => (
+            <li key={`${source.kind}-${source.distanceMeters}-${i}`} className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-medium text-ink">{source.name ?? placeLabels[source.kind]}</span>
+              <span className="text-muted">
+                {[
+                  source.name ? placeLabels[source.kind] : null,
+                  formatDistance(source.distanceMeters),
+                  source.allDay ? 'any hour' : source.windows.map(wallWindow).join(', '),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+              {source.assumed && (
+                <span className="text-xs text-subtle" title={source.basis}>
+                  assumed
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {silent.length > 0 && (
+        <p className="text-sm text-muted">
+          Not expected today: {silent.map((source) => source.name ?? placeLabels[source.kind]).join(', ')}.
+        </p>
+      )}
+
+      {day.coveredMinutes > 0 && (
+        <p className="text-xs text-subtle">
+          {formatSpan(day.coveredMinutes)} of the {formatSpan(shootMinutes)} shooting day has a source expected.
+        </p>
+      )}
+    </li>
+  )
+}
+
 function siteSize(site: UnitBaseSite): string | null {
   if (site.capacity != null) return `${site.capacity} ${site.capacity === 1 ? 'space' : 'spaces'}`
   if (site.areaSquareMeters != null) return `about ${areaFormat.format(Math.max(100, Math.round(site.areaSquareMeters / 100) * 100))} m²`
@@ -387,4 +645,110 @@ function UnitBaseSites({ unitBase }: { unitBase: UnitBase | null | undefined }) 
       )}
     </Panel>
   )
+}
+
+const verdictTones: Record<FlyingVerdict, 'green' | 'cue' | 'red'> = { FLYABLE: 'green', MARGINAL: 'cue', GROUNDED: 'red' }
+const verdictLabels: Record<FlyingVerdict, string> = { FLYABLE: 'Flyable', MARGINAL: 'Marginal', GROUNDED: 'Grounded' }
+
+/** The windows of a day, flyable ones first, as "09:00\u201311:00" with what they are worth. */
+function AerialWindows({ day }: { day: AerialDay }) {
+  if (day.windows.length === 0) return null
+  return (
+    <ul aria-label={`Flying windows on ${formatDate(day.date)}`} className="flex flex-wrap gap-2">
+      {day.windows.map((window) => (
+        <li key={`${window.from}-${window.to}`}>
+          <Badge tone={verdictTones[window.verdict]}>
+            {hourWindow(window.from, window.to)} · {verdictLabels[window.verdict]}
+          </Badge>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * Whether the aerial unit can fly the shot. The wind a crew reads off a weather app is the 10-metre wind; the
+ * aircraft holding a shot a hundred metres up is in a stronger one, so both are shown side by side, hour by hour.
+ */
+function AerialUnit({ aerial }: { aerial: Aerial | null | undefined }) {
+  if (!aerial) return null
+  const flownAt = `${aerial.heightMeters} m`
+  return (
+    <Panel title="Aerial unit">
+      <p className="text-sm text-muted">
+        {aerial.aircraft ? `${aerial.aircraft}, flown at ${flownAt}` : `Flown at ${flownAt}`}. Its published limits are{' '}
+        {windLimit(aerial.inFlightLimitKmh)} in flight and {windLimit(aerial.takeoffLimitKmh)} to take off and land.
+      </p>
+      <SectionMessage status={aerial.status} message={aerial.message} />
+      {aerial.aboveOpenCategoryCeiling && (
+        <p className="rounded-md border border-cue bg-cue-wash px-4 py-3 text-sm text-cue-ink">
+          {flownAt} is above the Open Category&rsquo;s 120 m (400 ft) ceiling, so this shot needs an operational
+          authorisation from the CAA.
+        </p>
+      )}
+      {aerial.days.length > 0 && (
+        <ul className="divide-y divide-line-soft">
+          {aerial.days.map((day) => (
+            <li key={day.date} aria-label={formatDate(day.date)} className="space-y-2 py-3 first:pt-0 last:pb-0">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-medium">{formatDate(day.date)}</span>
+                {day.verdict && <Badge tone={verdictTones[day.verdict]}>{verdictLabels[day.verdict]}</Badge>}
+                <span className="text-sm text-muted">{day.summary}</span>
+              </div>
+              <AerialWindows day={day} />
+              {day.hours.length > 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[30rem] text-left text-sm">
+                    <caption className="sr-only">
+                      Wind by the hour on {formatDate(day.date)}, at 10 m and at the {flownAt} the shot is flown at
+                    </caption>
+                    <thead className="text-xs text-subtle">
+                      <tr>
+                        <th scope="col" className="py-1 pr-4 font-medium">Hour</th>
+                        <th scope="col" className="py-1 pr-4 font-medium">At 10 m</th>
+                        <th scope="col" className="py-1 pr-4 font-medium">At {flownAt}</th>
+                        <th scope="col" className="py-1 pr-4 font-medium">Gusts at {flownAt}</th>
+                        <th scope="col" className="py-1 font-medium">Verdict</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line-soft">
+                      {day.hours.map((hour) => (
+                        <tr key={hour.time}>
+                          <th scope="row" className="py-1 pr-4 font-medium whitespace-nowrap">{clockTime(hour.time)}</th>
+                          <td className="py-1 pr-4 text-muted">{speed(hour.speed10mKmh)}</td>
+                          <td className="py-1 pr-4">{speed(hour.speedAtHeightKmh)}</td>
+                          <td className="py-1 pr-4 text-muted">{speed(hour.gustAtHeightKmh)}</td>
+                          <td className="py-1">
+                            {hour.verdict ? (
+                              <span title={hour.reason}>
+                                <Badge tone={verdictTones[hour.verdict]}>{verdictLabels[hour.verdict]}</Badge>
+                              </span>
+                            ) : (
+                              <span className="text-muted" title={hour.reason}>Not forecast</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {aerial.caveats.length > 0 && (
+        <ul aria-label="What these figures are and are not" className="list-inside list-disc space-y-1 text-xs text-subtle">
+          {aerial.caveats.map((caveat) => (
+            <li key={caveat}>{caveat}</li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  )
+}
+
+/** "22 km/h", or an em dash where the forecast carried no value. */
+function speed(kmh: number | null): string {
+  return kmh == null ? '\u2014' : `${Math.round(kmh)} km/h`
 }

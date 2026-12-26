@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, CloudRain, Copy, Crown, Link2, Mail, Radar, UserPlus, Users } from 'lucide-react'
+import { ChevronLeft, CloudRain, Copy, Crown, Link2, Mail, Plane, Radar, UserPlus, Users } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { fieldErrors, isNotFound } from '../api/errors'
@@ -38,13 +38,14 @@ export function ProjectSettingsPage() {
   return <Settings project={project.data} />
 }
 
-type TabKey = 'members' | 'scouting' | 'outreach' | 'weather'
+type TabKey = 'members' | 'scouting' | 'outreach' | 'weather' | 'aerial'
 
 const tabs: TabItem<TabKey>[] = [
   { key: 'members', label: 'Members', icon: Users },
   { key: 'scouting', label: 'Scouting', icon: Radar },
   { key: 'outreach', label: 'Outreach', icon: Mail },
   { key: 'weather', label: 'Weather', icon: CloudRain },
+  { key: 'aerial', label: 'Aerial', icon: Plane },
 ]
 
 function Settings({ project }: { project: Project }) {
@@ -71,6 +72,7 @@ function Settings({ project }: { project: Project }) {
         {tab === 'scouting' && <ScoutingPanel project={project} />}
         {tab === 'outreach' && <OutreachPanel project={project} />}
         {tab === 'weather' && <WeatherPanel project={project} />}
+        {tab === 'aerial' && <AerialPanel project={project} />}
       </Tabs>
     </div>
   )
@@ -205,6 +207,194 @@ function WeatherPanel({ project }: { project: Project }) {
         <p className="text-[15px] text-graphite">{weatherSentence(settings.data)}</p>
       )}
     </Section>
+  )
+}
+
+/** The aerial unit: what it flies and how high, so a venue's logistics can say whether the wind allows the shot. */
+function AerialPanel({ project }: { project: Project }) {
+  const { api } = useSession()
+  const queryClient = useQueryClient()
+  const editable = project.role !== 'VIEWER'
+  const settings = useQuery({ queryKey: queryKeys.projectSettings(project.id), queryFn: () => api.projects.settings(project.id) })
+  const save = useMutation({
+    mutationFn: (next: ProjectSettings) => api.projects.setSettings(project.id, next),
+    onSuccess: (stored) => queryClient.setQueryData(queryKeys.projectSettings(project.id), stored),
+  })
+  return (
+    <Section
+      titleId="aerial-heading"
+      title="Aerial unit"
+      eyebrow="Whether the wind allows the shot"
+      icon={Plane}
+      description="A weather forecast gives the wind at 10 m. An aircraft holding a shot a hundred metres up is in a stronger one. Describe the unit and each venue’s logistics will read the wind at that height, hour by hour, against what the aircraft takes."
+    >
+      {settings.isPending ? (
+        <Spinner label="Loading the settings" />
+      ) : settings.isError ? (
+        <ErrorAlert error={settings.error} onRetry={() => settings.refetch()} />
+      ) : editable ? (
+        <Card className="p-5">
+          <AerialForm
+            key={`${settings.data.aerialInFlightKmh}-${settings.data.aerialTakeoffKmh}-${settings.data.aerialHeightM}`}
+            initial={settings.data}
+            busy={save.isPending}
+            saved={save.isSuccess}
+            error={save.error}
+            onSubmit={(next) => save.mutate({ ...settings.data, ...next })}
+          />
+        </Card>
+      ) : (
+        <p className="text-[15px] text-graphite">{aerialSentence(settings.data)}</p>
+      )}
+    </Section>
+  )
+}
+
+function aerialSentence(settings: ProjectSettings): string {
+  if (settings.aerialInFlightKmh == null || settings.aerialTakeoffKmh == null || settings.aerialHeightM == null) {
+    return 'This production flies no aerial unit, so its venues get no aerial section.'
+  }
+  const what = settings.aerialAircraft ? `${settings.aerialAircraft}, flown` : 'Aerial shots are flown'
+  return `${what} at ${settings.aerialHeightM} m, with published limits of ${settings.aerialInFlightKmh} km/h in flight and ${settings.aerialTakeoffKmh} km/h to take off and land.`
+}
+
+type AerialFields = Pick<ProjectSettings, 'aerialAircraft' | 'aerialInFlightKmh' | 'aerialTakeoffKmh' | 'aerialHeightM'>
+
+function AerialForm({
+  initial,
+  busy,
+  saved,
+  error,
+  onSubmit,
+}: {
+  initial: ProjectSettings
+  busy: boolean
+  saved: boolean
+  error: unknown
+  onSubmit: (fields: AerialFields) => void
+}) {
+  const flies = initial.aerialInFlightKmh != null && initial.aerialTakeoffKmh != null && initial.aerialHeightM != null
+  const [hasUnit, setHasUnit] = useState(flies)
+  const [aircraft, setAircraft] = useState(initial.aerialAircraft ?? '')
+  const [inFlight, setInFlight] = useState(initial.aerialInFlightKmh == null ? '' : String(initial.aerialInFlightKmh))
+  const [takeoff, setTakeoff] = useState(initial.aerialTakeoffKmh == null ? '' : String(initial.aerialTakeoffKmh))
+  const [height, setHeight] = useState(initial.aerialHeightM == null ? '' : String(initial.aerialHeightM))
+  const checkboxId = useId()
+
+  const inFlightValue = Number(inFlight)
+  const takeoffValue = Number(takeoff)
+  const heightValue = Number(height)
+  const inFlightValid = Number.isInteger(inFlightValue) && inFlightValue >= 5 && inFlightValue <= 200
+  const takeoffValid = Number.isInteger(takeoffValue) && takeoffValue >= 5 && takeoffValue <= 200
+  const heightValid = Number.isInteger(heightValue) && heightValue >= 1 && heightValue <= 180
+  // The aircraft cannot be published to take less in flight than it takes off in.
+  const orderValid = !inFlightValid || !takeoffValid || takeoffValue <= inFlightValue
+  const valid = !hasUnit || (inFlightValid && takeoffValid && heightValid && orderValid)
+  const server = fieldErrors(error)
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!valid) return
+    onSubmit(
+      hasUnit
+        ? {
+            aerialAircraft: aircraft.trim() === '' ? null : aircraft.trim(),
+            aerialInFlightKmh: inFlightValue,
+            aerialTakeoffKmh: takeoffValue,
+            aerialHeightM: heightValue,
+          }
+        : { aerialAircraft: null, aerialInFlightKmh: null, aerialTakeoffKmh: null, aerialHeightM: null },
+    )
+  }
+
+  return (
+    <form onSubmit={submit} aria-label="Aerial unit settings" className="space-y-3" noValidate>
+      {saved && !busy && (
+        <p role="status" className="rounded-lg border-2 border-go-mid bg-go-wash px-3 py-2 text-sm text-go-ink">
+          Saved. {aerialSentence(initial)}
+        </p>
+      )}
+      <ErrorAlert error={error} />
+      <div className="flex items-start gap-2">
+        <input
+          id={checkboxId}
+          type="checkbox"
+          className="mt-1 size-4 accent-cue-ink"
+          checked={hasUnit}
+          onChange={(e) => setHasUnit(e.target.checked)}
+        />
+        <label htmlFor={checkboxId} className="text-[15px]">
+          This production flies an aerial unit
+        </label>
+      </div>
+      {hasUnit && (
+        <>
+          <TextField
+            label="Aircraft (optional)"
+            className="max-w-80"
+            value={aircraft}
+            maxLength={120}
+            onChange={(e) => setAircraft(e.target.value)}
+            hint="Named in the report, so the crew knows whose limits these are."
+            error={server.aerialAircraft}
+          />
+          <div className="flex flex-wrap gap-4">
+            <TextField
+              label="In-flight limit (km/h)"
+              type="number"
+              inputMode="numeric"
+              min={5}
+              max={200}
+              className="max-w-44"
+              value={inFlight}
+              onChange={(e) => setInFlight(e.target.value)}
+              hint="The manufacturer’s figure. 14 m/s is 50 km/h."
+              error={inFlightValid ? server.aerialInFlightKmh : 'Enter a whole speed from 5 to 200 km/h.'}
+            />
+            <TextField
+              label="Take-off limit (km/h)"
+              type="number"
+              inputMode="numeric"
+              min={5}
+              max={200}
+              className="max-w-44"
+              value={takeoff}
+              onChange={(e) => setTakeoff(e.target.value)}
+              hint="Usually the lower of the two. 12 m/s is 43 km/h."
+              error={
+                !takeoffValid
+                  ? 'Enter a whole speed from 5 to 200 km/h.'
+                  : !orderValid
+                    ? 'It cannot be above the in-flight limit.'
+                    : server.aerialTakeoffKmh
+              }
+            />
+            <TextField
+              label="Flown at (m)"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={180}
+              className="max-w-40"
+              value={height}
+              onChange={(e) => setHeight(e.target.value)}
+              hint="Height above ground, up to 180 m: the highest the forecast reaches."
+              error={heightValid ? server.aerialHeightM : 'Enter a whole height from 1 to 180 m.'}
+            />
+          </div>
+          <p className="text-sm text-muted">
+            Above 120 m (400 ft) a shot is outside the Open Category and needs an operational authorisation from the
+            CAA. CineScout holds no airspace data: check the venue against the NATS UAS restriction zone service, and
+            allow 21 days for a restricted-airspace request.
+          </p>
+        </>
+      )}
+      <div className="flex justify-end">
+        <Button type="submit" busy={busy} disabled={!valid}>
+          Save
+        </Button>
+      </div>
+    </form>
   )
 }
 

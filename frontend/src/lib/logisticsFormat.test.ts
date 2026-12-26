@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDaylight, formatDistance, localTime, temperatureRange, timeWindow } from './logisticsFormat'
+import { clockTime, formatDaylight, formatDistance, hourWindow, localTime, temperatureRange, timeWindow, windLimit } from './logisticsFormat'
 
 describe('localTime', () => {
   it("shows the venue's clock, whatever the viewer's time zone", () => {
@@ -44,5 +44,31 @@ describe('temperatureRange', () => {
     expect(temperatureRange(null, 9.5)).toBe('10 °C')
     expect(temperatureRange(-2.4, null)).toBe('-2 °C')
     expect(temperatureRange(null, null)).toBeNull()
+  })
+})
+
+describe('clockTime', () => {
+  it('drops the seconds from a local time of day', () => {
+    expect(clockTime('09:00:00')).toBe('09:00')
+    expect(clockTime('23:00:00')).toBe('23:00')
+  })
+})
+
+describe('hourWindow', () => {
+  it('reads as a range, or as one hour when that is all it is', () => {
+    expect(hourWindow('06:00:00', '09:00:00')).toBe('06:00\u201309:00')
+    expect(hourWindow('06:00:00', '06:00:00')).toBe('06:00')
+  })
+})
+
+describe('windLimit', () => {
+  it("shows km/h with the manufacturer's m/s beside it", () => {
+    // DJI publishes the Inspire 3 at 14 m/s in flight and 12 m/s to take off and land.
+    expect(windLimit(50.4)).toBe('50 km/h (14 m/s)')
+    expect(windLimit(43.2)).toBe('43 km/h (12 m/s)')
+  })
+
+  it('drops a trailing zero from the m/s figure', () => {
+    expect(windLimit(36)).toBe('36 km/h (10 m/s)')
   })
 })

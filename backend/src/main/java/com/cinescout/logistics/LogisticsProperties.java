@@ -15,11 +15,15 @@ import org.springframework.validation.annotation.Validated;
  *                  one that identifies the application and a way to reach its operator; a deployment
  *                  should put its own contact URL or email here
  * @param maxDays   the longest shoot window worked out in one report; longer windows are cut short
+ * @param minQuietMinutes the shortest gap between nearby noise sources that counts as a quiet window on the
+ *                        shoot day. Below about a quarter of an hour there is no time to reset and go again,
+ *                        so a shorter gap is not worth putting in front of a first AD
  */
 @Validated
 @ConfigurationProperties("cinescout.logistics")
 public record LogisticsProperties(
         @DefaultValue("CineScout/0.1 (+https://github.com/samaunmahmud/cinescout)") @NotBlank String userAgent,
-        @DefaultValue("14") @Min(1) @Max(31) int maxDays
+        @DefaultValue("14") @Min(1) @Max(31) int maxDays,
+        @DefaultValue("15") @Min(1) @Max(240) int minQuietMinutes
 ) {
 }

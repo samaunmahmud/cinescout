@@ -132,6 +132,47 @@ class SchemaMappingTest {
     }
 
     @Test
+    void aProjectsAerialUnitRoundTripsAndStartsUnset() throws Exception {
+        Project project = persistChain().getScene().getProject();
+        assertThat(project.hasAerialUnit()).isFalse();
+        assertThat(project.getAerialHeightM()).isNull();
+
+        project.setAerialAircraft("  DJI Inspire 3 ");
+        project.setAerialInFlightKmh(50);
+        project.setAerialTakeoffKmh(43);
+        project.setAerialHeightM(100);
+        em.flush();
+        em.clear();
+
+        Project loaded = em.find(Project.class, project.getId());
+        assertThat(loaded.hasAerialUnit()).isTrue();
+        assertThat(loaded.getAerialAircraft()).isEqualTo("DJI Inspire 3");
+        assertThat(loaded.getAerialInFlightKmh()).isEqualTo(50);
+        assertThat(loaded.getAerialTakeoffKmh()).isEqualTo(43);
+        assertThat(loaded.getAerialHeightM()).isEqualTo(100);
+    }
+
+    @Test
+    void theDatabaseItselfRejectsAHalfDescribedAerialUnit() throws Exception {
+        Project project = persistChain().getScene().getProject();
+
+        assertThatThrownBy(() -> em.createNativeQuery(
+                "UPDATE projects SET aerial_in_flight_kmh = 50, aerial_height_m = 100 WHERE id = :id")
+                .setParameter("id", project.getId()).executeUpdate())
+                .hasMessageContaining("ck_projects_aerial_complete");
+    }
+
+    @Test
+    void theDatabaseItselfRejectsAFlightHeightTheForecastCannotReach() throws Exception {
+        Project project = persistChain().getScene().getProject();
+
+        assertThatThrownBy(() -> em.createNativeQuery(
+                "UPDATE projects SET aerial_in_flight_kmh = 50, aerial_takeoff_kmh = 43, aerial_height_m = 200 WHERE id = :id")
+                .setParameter("id", project.getId()).executeUpdate())
+                .hasMessageContaining("projects_aerial_height_m_check");
+    }
+
+    @Test
     void deletingAUserRemovesEverythingBeneathIt() throws Exception {
         Location location = persistChain();
         OutreachDraft draft = new OutreachDraft(location, location.getScene().getProject().getOwner(),

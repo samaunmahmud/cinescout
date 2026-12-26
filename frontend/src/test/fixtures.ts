@@ -163,6 +163,56 @@ export function logisticsReport(overrides: Partial<LogisticsReport> = {}): Logis
           ],
         },
       ],
+      moonDays: [
+        {
+          date: '2026-09-28',
+          moonrise: '2026-09-28T19:26:00-04:00',
+          moonset: '2026-09-28T09:01:00-04:00',
+          illuminationPercent: 92,
+          phase: 'Waning gibbous',
+          moonlitDarkness: [
+            { start: '2026-09-28T00:00:00-04:00', end: '2026-09-28T06:22:00-04:00' },
+            { start: '2026-09-28T19:26:00-04:00', end: '2026-09-29T00:00:00-04:00' },
+          ],
+          moonPath: [
+            { at: '2026-09-28T22:00:00-04:00', azimuth: 89.2, altitude: 27.7, compass: 'E', text: 'Moon from E (89°), 28° high at 22:00' },
+          ],
+          summary: 'Waning gibbous, 92% lit: moonlight after dark 00:00 to 06:22 and 19:26 to 00:00.',
+        },
+      ],
+    },
+    shadow: {
+      status: 'OK',
+      message: null,
+      radiusMeters: 200,
+      buildingsUsed: 12,
+      days: [
+        {
+          date: '2026-09-28',
+          sunOnTheSpot: [{ start: '2026-09-28T11:05:00-04:00', end: '2026-09-28T15:40:00-04:00' }],
+          inShade: [
+            { start: '2026-09-28T06:33:00-04:00', end: '2026-09-28T11:05:00-04:00' },
+            { start: '2026-09-28T15:40:00-04:00', end: '2026-09-28T18:07:00-04:00' },
+          ],
+          sunMinutes: 275,
+          shadeMinutes: 419,
+          atMoments: [
+            {
+              at: '2026-09-28T07:00:00-04:00',
+              sunUp: true,
+              inShade: true,
+              blockedBy: '75 Ninth Avenue',
+              text: 'In the shadow of 75 Ninth Avenue at 07:00 (28.0 m, 34 m away)',
+            },
+            { at: '2026-09-28T13:00:00-04:00', sunUp: true, inShade: false, blockedBy: null, text: 'Sun on the spot at 13:00, from S' },
+          ],
+          blockers: [
+            { name: '75 Ninth Avenue', heightMeters: 28, heightEstimated: false, distanceMeters: 34, minutes: 272 },
+            { name: 'an unnamed building', heightMeters: 12, heightEstimated: true, distanceMeters: 61, minutes: 147 },
+          ],
+          summary: '4h 35m of sun on the spot and 6h 59m in the shade of a building, mostly 75 Ninth Avenue.',
+        },
+      ],
     },
     weather: {
       status: 'OK',
@@ -197,6 +247,51 @@ export function logisticsReport(overrides: Partial<LogisticsReport> = {}): Logis
         { kind: 'PARKING', name: null, distanceMeters: 240, latitude: null, longitude: null },
       ],
     },
+    quietHours: {
+      status: 'OK',
+      message: null,
+      minQuietMinutes: 15,
+      days: [
+        {
+          date: '2026-09-28',
+          dayShape: 'WEEKDAY',
+          shootWindow: { start: '07:00', end: '19:00' },
+          shootWindowAssumed: false,
+          sources: [
+            {
+              kind: 'MAJOR_ROAD',
+              name: 'Atlantic Avenue',
+              distanceMeters: 120,
+              windows: [{ start: '07:00', end: '19:00' }],
+              allDay: true,
+              assumed: true,
+              basis: 'No daily rhythm assumed: it could be heard at any hour.',
+            },
+          ],
+          quiet: [],
+          coveredMinutes: 720,
+        },
+        {
+          date: '2026-09-29',
+          dayShape: 'SUNDAY',
+          shootWindow: { start: '08:00', end: '18:00' },
+          shootWindowAssumed: true,
+          sources: [
+            {
+              kind: 'CONSTRUCTION',
+              name: 'Site hoarding',
+              distanceMeters: 90,
+              windows: [],
+              allDay: false,
+              assumed: true,
+              basis: 'No noisy building work is permitted on a Sunday under the hours councils publish.',
+            },
+          ],
+          quiet: [{ start: '08:00', end: '18:00' }],
+          coveredMinutes: 0,
+        },
+      ],
+    },
     unitBase: {
       status: 'OK',
       message: null,
@@ -204,6 +299,33 @@ export function logisticsReport(overrides: Partial<LogisticsReport> = {}): Logis
       sites: [
         { name: 'Pier 5 Lot', kind: 'Open car park', capacity: 120, areaSquareMeters: 3820, distanceMeters: 640, latitude: 40.6931, longitude: -73.9995 },
         { name: null, kind: 'Roadside bays (lay-by)', capacity: null, areaSquareMeters: null, distanceMeters: 210, latitude: 40.6751, longitude: -73.9633 },
+      ],
+    },
+    aerial: {
+      status: 'OK',
+      message: null,
+      aircraft: 'DJI Inspire 3',
+      inFlightLimitKmh: 50.4,
+      takeoffLimitKmh: 43.2,
+      heightMeters: 100,
+      aboveOpenCategoryCeiling: false,
+      days: [
+        {
+          date: '2026-09-28',
+          verdict: 'GROUNDED',
+          summary: '1 window comfortably inside the limit.',
+          hours: [
+            { time: '06:00:00', speed10mKmh: 11.2, speedAtHeightKmh: 20.3, gustAtHeightKmh: 30.5, verdict: 'FLYABLE', reason: 'Wind at 100 m is 20 km/h, against a 50 km/h limit.' },
+            { time: '07:00:00', speed10mKmh: 12.6, speedAtHeightKmh: 22.1, gustAtHeightKmh: 33.2, verdict: 'FLYABLE', reason: 'Wind at 100 m is 22 km/h, against a 50 km/h limit.' },
+            { time: '08:00:00', speed10mKmh: 40.0, speedAtHeightKmh: 65.3, gustAtHeightKmh: 98.0, verdict: 'GROUNDED', reason: "Gusts at 100 m reach 98 km/h, the aircraft's in-flight limit of 50 km/h." },
+            { time: '09:00:00', speed10mKmh: null, speedAtHeightKmh: null, gustAtHeightKmh: null, verdict: null, reason: 'The forecast reported no wind at any height for this hour.' },
+          ],
+          windows: [{ from: '06:00:00', to: '07:00:00', verdict: 'FLYABLE' }],
+        },
+      ],
+      caveats: [
+        'Wind above 10 m is interpolated between the forecast’s own 10, 80, 120 and 180 m levels, on a logarithm of height. It is a forecast, not a measurement: check the wind on site.',
+        'This says nothing about whether you may fly here. Airspace restrictions are not held in CineScout: check the venue against the NATS UAS restriction zone service, and allow 21 days for a restricted-airspace request.',
       ],
     },
     notes: ["The coordinates were looked up from the venue's address; check the pin on a map and correct it if it is wrong."],

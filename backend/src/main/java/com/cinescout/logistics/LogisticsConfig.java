@@ -1,7 +1,9 @@
 package com.cinescout.logistics;
 
+import com.cinescout.logistics.aerial.WindAtHeightClient;
 import com.cinescout.logistics.geocoding.Geocoder;
 import com.cinescout.logistics.places.PlacesClient;
+import com.cinescout.logistics.shadow.BuildingsClient;
 import com.cinescout.logistics.weather.WeatherClient;
 import com.cinescout.persistence.BlockingTransactions;
 import com.cinescout.repository.LocationRepository;
@@ -20,9 +22,11 @@ import java.time.Clock;
 class LogisticsConfig {
 
     @Bean
-    LogisticsService logisticsService(WeatherClient weather, PlacesClient places, Geocoder geocoder, GuardFactory guards,
+    LogisticsService logisticsService(WeatherClient weather, WindAtHeightClient windAtHeight, PlacesClient places,
+                                      BuildingsClient buildings, Geocoder geocoder, GuardFactory guards,
                                       LocationRepository locations, ProjectAccess access, BlockingTransactions db, ObjectMapper mapper,
                                       LogisticsProperties props) {
-        return new LogisticsService(weather, places, geocoder, guards, locations, access, db, mapper, props, Clock.systemUTC());
+        return new LogisticsService(weather, windAtHeight, places, buildings, geocoder, guards, locations, access, db, mapper, props,
+                Clock.systemUTC());
     }
 }
