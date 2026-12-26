@@ -64,7 +64,9 @@ import type {
   RegisterRequest,
   Scene,
   SearchResults,
+  Rest,
   Schedule,
+  ScheduleRisk,
   SceneRequest,
   ScoutFilters,
   TagCount,
@@ -158,6 +160,13 @@ export function createApi(onUnauthorized: () => void = () => {}) {
       moves: (id: string) => call<Moves>(`/api/projects/${encodeURIComponent(id)}/moves`),
       /** The scenes by the day their shoot starts, each with its confirmed locations. */
       schedule: (id: string) => call<Schedule>(`/api/projects/${encodeURIComponent(id)}/schedule`),
+      /** How much rest the schedule leaves between each day's wrap and the next day's call. */
+      scheduleRest: (id: string) => call<Rest>(`/api/projects/${encodeURIComponent(id)}/schedule/rest`),
+      /** Whether the schedule survives its own weather, on the record for those places and weeks. */
+      scheduleRisk: (id: string, contingencyDays: number) =>
+        call<ScheduleRisk>(
+          `/api/projects/${encodeURIComponent(id)}/schedule/risk?contingencyDays=${encodeURIComponent(contingencyDays)}`,
+        ),
       /** The project's activity log, newest first; `kind` null means every kind. */
       activity: (id: string, kind: ActivityKind | null, page = 0) =>
         call<Page<Activity>>(`/api/projects/${encodeURIComponent(id)}/activity?${kind ? `kind=${kind}&` : ''}${pageQuery(page)}`),

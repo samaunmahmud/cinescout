@@ -74,8 +74,8 @@
    dropped, the venues they name are looked up one by one, and duplicates are merged.
 4. **Score them.** The model judges the kind of place and each stated requirement. The score itself is worked out in
    code, so it is consistent and explainable.
-5. **Check the day.** For each venue: golden and blue hour, the sun's direction, the weather, noise risk, the nearest
-   services, a place for the unit base, and the drive between venues on the same day.
+5. **Check the day.** For each venue: golden and blue hour, the sun's direction, moonlight for a night shoot,
+   whether the buildings around it leave the spot in shade, the weather, noise risk, the nearest services, a place for the unit base, and the drive between venues on the same day.
 6. **Lock it in.** Shortlist, compare side by side, record holds, draft the outreach email, track replies, and print
    a call sheet the crew can open from a link without an account.
 
@@ -85,9 +85,9 @@ These are counted from the repository or measured in live runs. Nothing is estim
 
 | | |
 |---|---|
-| **902** | backend tests (JUnit 5, Mockito, WireMock, Testcontainers); 2 live smoke tests are skipped by default |
-| **328** | web app tests (Vitest, Testing Library) |
-| **131** | HTTP endpoints across 38 controllers |
+| **840** | backend tests (JUnit 5, Mockito, WireMock, Testcontainers); 2 live smoke tests are skipped by default |
+| **348** | web app tests (Vitest, Testing Library), including an automated WCAG 2.1 AA pass over 11 pages and states |
+| **133** | HTTP endpoints across 36 controllers |
 | **30** | Flyway migrations; Hibernate only validates the schema |
 | **36** | film offices in the permit guide: all 33 London boroughs, plus New York City, Los Angeles and Paris |
 | **76 to 1** | spread of fit scores in a live Brooklyn diner run once scoring moved into code (asked for a number directly, the model gave nearly every venue 60) |
@@ -105,10 +105,16 @@ These are counted from the repository or measured in live runs. Nothing is estim
 | 📍 | **Near me and recce mode** | Scout around your current position; a phone view for notes and photos on site |
 | 🗺️ | **Maps** | Leaflet with OpenStreetMap tiles; pins coloured by fit, click to move a pin |
 | ☀️ | **Light and sun** | Golden and blue hour and the sun's direction at call time, computed locally (NOAA) |
+| 🌙 | **Moonlight** | For a scene shot in the dark: the phase, how much is lit, moonrise and moonset, the hours the moon is up while the sky is dark, and which way its light comes from |
+| 🏢 | **Sun on the spot** | Whether the buildings around the venue actually let the sun reach it: hours of sun and shade on the ground, what blocks it and for how long, from OpenStreetMap outlines and heights |
 | 🌧️ | **Weather and plan B** | Forecasts with a fallback provider, daily weather watch alerts, up to five cover sets per scene |
 | 🔊 | **Noise and services** | Noise risk against the scene's needs, nearest hospital, food, toilets and parking |
 | 🚚 | **Unit base and moves** | Car parks for the trucks, drive times between venues on the same day |
 | 🔌 | **Will the power hold?** | What the lamps draw against the board the recce recorded, with the 125% continuous-load rule and the circuits it fills |
+| 🌍 | **What the moves cost the air** | Every company move carries its CO₂e, worked out from the published UK government factors and the road distance — the travel line most carbon reports leave at zero |
+| 🌉 | **Will the trucks fit?** | The drive times come from a car profile, so every company move is checked against the unit's own vehicles: height, width and weight limits along the route, with what blocks the grip truck named. A limit it cannot read is reported, never dropped, and a road nobody has surveyed is "not known", never "clear" |
+| 🌧️ | **Will the schedule survive the weather?** | Every exterior day is scored against fifteen years of archive for the same calendar window at that venue, and the schedule's losses come out as an exact Poisson-binomial distribution rather than an average nobody can plan against: how often you lose none, how often you blow through the contingency, and the contingency that is enough four times in five. A climatology, not a forecast, and it says so on its face. Days with a cover set cost nothing; days counted as exterior only because the setting could not be read are shown as assumptions |
+| 🛏️ | **Can this schedule be worked?** | The weather is one way a schedule fails; the hours are the other, and they are on the call sheet weeks beforehand. Turnaround between each wrap and the next call against the ten to twelve hours collective agreements provide — with the **overnight unit move taken off**, because the clock starts at wrap and stops at call, so travel sits inside it as though it were rest. Plus days past twelve and fourteen hours, and runs of long days in a row, which is the pattern rather than any single shift. It never scores anybody's fatigue: mapping a spreadsheet onto sleep research would be dressing a guess in somebody else's evidence. And it says on every report that these are the most rest available rather than the rest taken, because the journey between base and bed is not known here. [docs/can-this-schedule-be-worked.md](docs/can-this-schedule-be-worked.md) |
 | ✉️ | **Outreach** | AI drafts the email to the owner, tracks sent and replied, flags follow-ups |
 | 📅 | **Schedule and call sheet** | Shoot days, clashes, day-out-of-days, a printable call sheet with a share link |
 | 💷 | **Budget and shot list** | Costs by category against a total, shots with size, camera bearing and time |
@@ -192,6 +198,10 @@ flowchart LR
 
 - Backend: JUnit 5 and Mockito for units, WireMock for every external API, Testcontainers for a real PostgreSQL.
 - Web: Vitest and Testing Library. The fake server fails any test that makes a request it was not told about.
+- Accessibility: `axe-core` runs the WCAG 2.1 A and AA rules over the pages a user lands on and over the empty and
+  error states, and the test fails with the rule and a CSS path to the element. axe only checks the part of WCAG a
+  machine can check, so a clean run is a floor, not a certificate: keyboard order, focus and whether the words make
+  sense still need a person.
 - Live smoke tests for watsonx and Parallel are opt-in, so the normal run needs no keys and costs nothing.
 
 **CI** (`.github/workflows/ci.yml`, on every push to `main` and every pull request)
@@ -451,6 +461,8 @@ More on the schema and the entity relationships in [docs/architecture.md](docs/a
 | Blocking JPA on `boundedElastic` | JPA and Flyway are mature and simple. Moving them off the event loop keeps WebFlux responsive without R2DBC. |
 | Flyway owns the schema, Hibernate validates | Every change is a reviewed SQL migration. A mismatch fails at start-up, not in production data. |
 | Fit score computed in code | Asked for a number, the model anchored at 60. A verdict per requirement is easier to check and gives a real spread. |
+| Shadows from building outlines, not a light model | A tall neighbour decides whether a venue has any sun at all. Tracing the sun's ray against OSM outlines answers that from open data, where a photographer would otherwise have to stand in the street. The ground is taken as level and trees are not on the map, which the report says on the panel. |
+| Sun and moon computed here, not fetched | Their positions follow from the date and the place, so a published formula beats an API: no key, no rate limit, no outage, and the tests check it against an independent ephemeris. |
 | Provider-neutral interfaces (`LlmClient`, `LocationSearchClient`, `WeatherClient`, `RoutingClient`) | Providers changed during the build (Gemini to watsonx). Fallbacks for weather and places slot in behind the same interface. |
 | Keyless map and weather services | Anyone can run the app without accounts. Fallback servers cover the rate limits of a shared free host. |
 | Session cookie plus `X-Requested-With` | `HttpOnly` keeps the token from scripts; the header check stops cross-site requests without a CSRF token store. |
@@ -479,6 +491,20 @@ More on the schema and the entity relationships in [docs/architecture.md](docs/a
 - **Permit guidance covers London, New York City, Los Angeles and Paris only.** The rest of the UK gets a pointer to
   the local council. It is guidance, not legal advice.
 - **Rate limits live in memory.** A restart forgets them, and each instance counts on its own.
+- **The carbon figure is the travel line, not a footprint.** It covers company moves with cars and vans, at the convoy
+  you set, and says which one it used. It does not model trucks — the published HGV factors are per tonne-kilometre and
+  turn on how laden the vehicle is — and it cannot see the crew's journeys from home, which are usually larger still.
+  [docs/carbon.md](docs/carbon.md) has every factor with its source.
+- **The clearance check is not a truck sat-nav.** It says a company move is blocked; it does not route around it. It
+  sees only restrictions somebody has mapped in OpenStreetMap, so an empty result means nobody has surveyed that road,
+  not that the road is clear — and it says so rather than passing it. Temporary closures, and arch bridges whose signed
+  height applies only over a marked width, are beyond it. The driver still reads the signs.
+  [docs/clearance.md](docs/clearance.md) sets out every rule and where it comes from.
+- **The weather risk is a climatology, not a forecast.** It is what those weeks are usually like at those places,
+  which is useful while the schedule is being written and worthless the week before the shoot. It counts rain and
+  wind, not heat, fog or light. Fifteen years of record is a backward-looking estimate on a distribution that is
+  moving. [docs/schedule-risk.md](docs/schedule-risk.md) sets out how each number is reached and what was checked
+  against what.
 
 <p align="center">
   Built by Samaun Mahmud · Computer Science (AI), Brunel University London

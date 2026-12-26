@@ -136,6 +136,9 @@ export function FitScore({ score, size = 'md' }: { score: number; size?: 'md' | 
   const circumference = 2 * Math.PI * r
   return (
     <span
+      // A dial, so it reads as one image. Without a role, `aria-label` is prohibited on a span and a screen
+      // reader would announce nothing at all here: the digits inside are aria-hidden.
+      role="img"
       className={`relative flex shrink-0 items-center justify-center ${size === 'lg' ? 'size-24' : 'size-14'}`}
       aria-label={`Fit ${score} out of 100`}
       title="How well the venue suits the scene, out of 100"

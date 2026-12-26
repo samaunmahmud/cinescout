@@ -13,7 +13,9 @@ import { availabilityLabels, bookingText, clockTime, timeWindow } from '../lib/a
 import { batchLogisticsSummary, dayConditions, formatDate, formatDay, scheduleSummary, shortDay } from '../lib/format'
 import { useCanEdit } from '../components/projectRole'
 import { CompanyMoves } from '../components/CompanyMoves'
-import { movesOn } from '../lib/moves'
+import { ScheduleWeather } from '../components/ScheduleWeather'
+import { CanThisBeWorked } from '../components/CanThisBeWorked'
+import { carbonOn, movesOn } from '../lib/moves'
 import { Stripboard } from './Stripboard'
 
 /**
@@ -113,6 +115,10 @@ export function ScheduleSection({ projectId }: { projectId: string }) {
                 <Day titleId="day-unscheduled" title="Not scheduled yet" scenes={schedule.data.unscheduled} dated={false} projectId={projectId} />
               )}
               <CastDays schedule={schedule.data} />
+              {schedule.data.days.length > 0 && <ScheduleWeather projectId={projectId} />}
+              {/* The weather is one way a schedule fails. This is the other, and it is on the call
+                  sheet weeks beforehand rather than in the forecast. */}
+              {schedule.data.days.length > 0 && <CanThisBeWorked projectId={projectId} />}
             </>
           )}
         </div>
@@ -212,7 +218,7 @@ function LaterMoves({ moves, schedule }: { moves?: Moves; schedule: Schedule }) 
       {later.map((day) => (
         <div key={day.date}>
           <p className="px-4 pt-3 text-sm font-semibold text-ink">{formatDay(day.date)}</p>
-          <CompanyMoves moves={day.moves} warnAfterMinutes={moves.warnAfterMinutes} attribution={moves.attribution} />
+          <CompanyMoves moves={day.moves} warnAfterMinutes={moves.warnAfterMinutes} attribution={moves.attribution} carbon={day.carbon} />
         </div>
       ))}
     </section>
@@ -250,7 +256,7 @@ function Day({
           </li>
         ))}
       </ul>
-      {moves && date && <CompanyMoves moves={movesOn(moves, date)} warnAfterMinutes={moves.warnAfterMinutes} attribution={moves.attribution} />}
+      {moves && date && <CompanyMoves moves={movesOn(moves, date)} warnAfterMinutes={moves.warnAfterMinutes} attribution={moves.attribution} carbon={carbonOn(moves, date)} />}
     </section>
   )
 }
