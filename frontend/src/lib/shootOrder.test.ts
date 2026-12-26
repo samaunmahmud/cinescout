@@ -17,7 +17,7 @@ interface Example {
 const { cases } = JSON.parse(readFileSync(resolve(process.cwd(), '../docs/shoot-order/worked-example.json'), 'utf8')) as { cases: Example[] }
 
 const order = (overrides: Partial<ShootOrder> = {}): ShootOrder => ({
-  status: 'BEST', measure: 'MONEY', currency: 'GBP', costNow: 1000, costThen: 400, floor: 400, venueRuleCosts: null,
+  status: 'BEST', measure: 'MONEY', currency: 'GBP', costNow: 1000, costThen: 400, floor: 400, costApart: null,
   brokenNow: [], days: [], cast: [], moves: [], daysWithoutTimes: 0, ...overrides,
 })
 
@@ -76,6 +76,7 @@ describe('verdict', () => {
 
   it('does not claim an order is impossible on a shoot it could not search', () => {
     expect(verdict(order({ status: 'NO_ORDER', costThen: null }))).toMatch(/^No order of these days/)
+    expect(verdict(order({ status: 'NO_ORDER', costThen: null, costApart: 300 }))).toMatch(/There is one if the unit may leave a venue and come back to it, with £300 of waiting/)
     expect(verdict(order({ status: 'UNKNOWN', costThen: null }))).toMatch(/there may still be one/)
   })
 

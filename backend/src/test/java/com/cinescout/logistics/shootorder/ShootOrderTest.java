@@ -109,6 +109,17 @@ class ShootOrderTest {
     }
 
     @Test
+    void theSearchComesCloseWhereTheBestIsKnown() {
+        // Nothing promises this for a bigger shoot, which is why the floor is shown; it guards the search against
+        // getting quietly worse. Without its restarts it misses by up to 30% on shoots like these.
+        Random random = new Random(11);
+        for (int i = 0; i < 15; i++) {
+            ShootingProblem problem = plain(random, 16, 8);
+            assertThat((double) ShootOrder.searched(problem).cost()).as("shoot %d", i).isLessThanOrEqualTo(ShootOrder.solve(problem).cost() * 1.05);
+        }
+    }
+
+    @Test
     void movesNothingWhenNothingWouldBeSaved() {
         // One person on the first two days and another on the last two: nobody waits, so every day stays.
         ShootingProblem problem = shoot(new long[] {100, 100}, new long[][] {{1}, {1}, {2}, {2}});

@@ -273,7 +273,7 @@ function CastDays({ schedule }: { schedule: Schedule }) {
         <Users aria-hidden className="size-5 text-cue-ink" />
         Day out of days
       </h3>
-      <div className="overflow-x-auto board-card rounded-lg bg-paper">
+      <div className="relative overflow-x-auto board-card rounded-lg bg-paper">
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">Which of the cast works on which shoot day</caption>
           <thead>

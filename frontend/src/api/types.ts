@@ -267,8 +267,8 @@ export interface ShootOrder {
   costThen: number | null
   /** What no allowed order can go below. */
   floor: number
-  /** What keeping venues together adds to the best order; null when not known. */
-  venueRuleCosts: number | null
+  /** The cheapest there is if the unit may leave a venue and come back; null when not asked, impossible or not known. */
+  costApart: number | null
   /** The rules today's order breaks, in plain English. */
   brokenNow: string[]
   days: ShootOrderDay[]

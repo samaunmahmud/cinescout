@@ -50,9 +50,11 @@ export function verdict(order: ShootOrder): string {
     case 'TOO_BIG':
       return 'This shoot is too long to work out: the limit is 60 shoot days, and 62 cast who work more than one of them.'
     case 'NO_ORDER':
-      return 'No order of these days keeps every rule below. Something has to give: a date somebody can work, a day you are keeping, or a venue.'
+      return order.costApart === null
+        ? 'No order of these days keeps every rule. Something has to give: a date somebody can work, a day that is fixed, or the hours of a night shoot.'
+        : `No order of these days keeps every rule. There is one if the unit may leave a venue and come back to it, with ${text(order.costApart)} of waiting.`
     case 'UNKNOWN':
-      return 'No order was found that keeps every rule below. This shoot is too long to check them all, so there may still be one.'
+      return 'No order was found that keeps every rule. This shoot is too long to check them all, so there may still be one.'
   }
   const then = order.costThen ?? order.costNow
   const saved = order.costNow - then

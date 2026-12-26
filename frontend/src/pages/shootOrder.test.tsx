@@ -20,7 +20,7 @@ const plan = (overrides: Partial<ShootOrder> = {}): ShootOrder => ({
   costNow: 1000,
   costThen: 0,
   floor: 0,
-  venueRuleCosts: 0,
+  costApart: 0,
   brokenNow: [],
   days: [
     day('2027-03-01', 'Diner', ['MARA'], '2027-03-01', 'VENUE_BOOKED'),
@@ -89,7 +89,7 @@ describe('what order to shoot in', () => {
   it('explains a broken schedule that no order can mend, accessibly', async () => {
     server({
       [`GET /api/projects/p1/schedule/order?${FREE}`]: () =>
-        json(plan({ status: 'NO_ORDER', costThen: null, moves: [], brokenNow: ['MARA is scheduled on Thu 4 Mar, outside the dates they can work.'] })),
+        json(plan({ status: 'NO_ORDER', costThen: null, costApart: null, moves: [], brokenNow: ['MARA is scheduled on Thu 4 Mar, outside the dates they can work.'] })),
     })
     const { region, panel } = await open()
     expect(await panel.findByText(/No order of these days keeps every rule/)).toBeInTheDocument()

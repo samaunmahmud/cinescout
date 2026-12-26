@@ -87,7 +87,7 @@ public class ShootOrderService {
 
     public Mono<ShootOrderResponse> order(UUID userId, UUID projectId, Options options) {
         return db.call(() -> gather(userId, projectId))
-                // Up to half a second of arithmetic: off the event loop, and not while holding a database connection.
+                // Up to a second or two of arithmetic: off the event loop, and not while holding a database connection.
                 .publishOn(Schedulers.boundedElastic())
                 .map(gathered -> respond(gathered, ShootPlan.plan(gathered.dated().values().stream().map(Dated::work).toList(),
                         gathered.terms(), gathered.venueDays(), options)));
@@ -150,9 +150,8 @@ public class ShootOrderService {
 
     private static ShootOrderResponse respond(Gathered gathered, Plan plan) {
         boolean money = plan.inMoney();
-        BigDecimal venueRule = plan.costApart() == null || plan.costThen() == null ? null : amount(plan.costThen() - plan.costApart(), money);
         return new ShootOrderResponse(plan.status(), money ? Measure.MONEY : Measure.DAYS, gathered.currency(),
-                amount(plan.costNow(), money), amount(plan.costThen(), money), amount(plan.floor(), money), venueRule,
+                amount(plan.costNow(), money), amount(plan.costThen(), money), amount(plan.floor(), money), amount(plan.costApart(), money),
                 plan.brokenNow().stream().map(broken -> sentence(broken, gathered.venues())).toList(),
                 plan.days().stream().map(day -> new ShootOrderResponse.Day(day.date(),
                         day.scenes().stream().map(id -> gathered.dated().get(id).label()).toList(), day.cast(), day.takesFrom(), day.fixed())).toList(),

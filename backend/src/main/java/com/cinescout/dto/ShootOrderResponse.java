@@ -15,7 +15,8 @@ import java.util.UUID;
  * @param costNow         what the cast are paid to wait (or how many days they wait) as scheduled
  * @param costThen        the same in the proposed order; null when there is none
  * @param floor           what no order that keeps the rules can go below
- * @param venueRuleCosts  what keeping each venue's days together adds to the best order; null when that is not known
+ * @param costApart       the cheapest there is if the unit may leave a venue and come back; null when that was not asked, has
+ *                        no answer either, or is not known
  * @param brokenNow       the rules today's order breaks, in plain English
  * @param days            every shoot day, with the day whose work the proposal puts on it
  * @param moves           what to send back to take the proposal; empty when nothing should move
@@ -28,7 +29,7 @@ public record ShootOrderResponse(
         BigDecimal costNow,
         BigDecimal costThen,
         BigDecimal floor,
-        BigDecimal venueRuleCosts,
+        BigDecimal costApart,
         List<String> brokenNow,
         List<Day> days,
         List<Person> cast,

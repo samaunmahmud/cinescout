@@ -5,6 +5,7 @@ import com.cinescout.logistics.shootorder.ShootingProblem.Block;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
 
 /**
  * Finds the order to shoot in that pays the cast least for waiting.
@@ -41,6 +42,9 @@ public final class ShootOrder {
 
     /** Blocks to a group when working out the floor. */
     private static final int FLOOR_GROUP = 13;
+
+    /** How many times the search for a bigger shoot starts again from a shaken-up order. */
+    private static final int SHAKES = 12;
 
     private static final long NONE = Long.MAX_VALUE;
 
@@ -163,7 +167,7 @@ public final class ShootOrder {
 
     private Result searched() {
         int[] now = inOrder(count);
-        int[] best = allowed(problem, now) ? search(now) : null;
+        int[] best = allowed(problem, now) ? searchAgain(search(now)) : null;
         long floor = floor(best == null ? now : best);
         if (best == null) {
             return new Result(null, 0, floor, false);
@@ -441,6 +445,35 @@ public final class ShootOrder {
             }
         }
         return best;
+    }
+
+    /**
+     * One search stops at the first order it cannot improve, which may be far from the best. So the best so far is
+     * shaken up and searched again a few times. The shaking is random but always the same, so that asking twice about
+     * one schedule gives one answer.
+     */
+    private int[] searchAgain(int[] found) {
+        Random random = new Random(count);
+        int[] best = found;
+        for (int again = 0; again < SHAKES; again++) {
+            int[] shaken = search(shake(best, random));
+            if (value(shaken) < value(best)) {
+                best = shaken;
+            }
+        }
+        return best;
+    }
+
+    /** A few blocks lifted out and put back anywhere the rules allow. */
+    private int[] shake(int[] order, Random random) {
+        int[] shaken = order;
+        for (int i = 0; i < count; i++) {
+            int[] next = moved(shaken, random.nextInt(count), random.nextInt(count));
+            if (allowed(problem, next)) {
+                shaken = next;
+            }
+        }
+        return shaken;
     }
 
     private static int[] moved(int[] order, int take, int put) {

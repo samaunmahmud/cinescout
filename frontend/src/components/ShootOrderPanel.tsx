@@ -15,7 +15,7 @@ const TITLE = 'What order should we shoot in?'
 /**
  * The order that pays the cast least for waiting between their days, beside the order the schedule has.
  *
- * Asked for rather than shown on arrival: a long shoot is half a second of work for the server, and most visits to the
+ * Asked for rather than shown on arrival: a long shoot is a second or two of work for the server, and most visits to the
  * schedule are not about this.
  */
 export function ShootOrderPanel({ projectId }: { projectId: string }) {
@@ -77,8 +77,12 @@ function Answer({
 
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Figure label="Waiting as scheduled" value={text(order.costNow)} />
-        <Figure label="Waiting in this order" value={order.costThen === null ? 'No order' : text(order.costThen)} />
-        <Figure label="No order goes below" value={text(order.floor)} />
+        {order.costThen !== null && (
+          <>
+            <Figure label="Waiting in this order" value={text(order.costThen)} />
+            <Figure label="No order goes below" value={text(order.floor)} />
+          </>
+        )}
       </dl>
       {missing.length > 0 && (
         <p className="text-muted">
@@ -105,9 +109,9 @@ function Answer({
         <legend className="font-semibold text-ink">Rules</legend>
         <Tick checked={options.venuesTogether} onChange={(venuesTogether) => onOptions({ ...options, venuesTogether })}>
           Finish a venue before going anywhere else
-          {options.venuesTogether && order.venueRuleCosts !== null && (
+          {options.venuesTogether && order.costApart !== null && order.costThen !== null && (
             <span className="text-muted">
-              {order.venueRuleCosts === 0 ? ' (costs nothing in waiting)' : ` (adds ${text(order.venueRuleCosts)} of waiting)`}
+              {order.costThen === order.costApart ? ' (costs nothing in waiting)' : ` (adds ${text(order.costThen - order.costApart)} of waiting)`}
             </span>
           )}
         </Tick>
@@ -188,7 +192,7 @@ function Board({ order }: { order: ShootOrder }) {
           </div>
         )}
       </div>
-      <div className="board-card overflow-x-auto rounded-lg bg-paper" tabIndex={0} role="region" aria-label="Day out of days, scrolls sideways">
+      <div className="board-card relative overflow-x-auto rounded-lg bg-paper" tabIndex={0} role="region" aria-label="Day out of days, scrolls sideways">
         <table className="w-full border-collapse">
           <caption className="sr-only">{proposed ? 'Who works and who waits in this order' : 'Who works and who waits as scheduled'}</caption>
           <thead>
