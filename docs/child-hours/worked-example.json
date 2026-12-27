@@ -1,0 +1,944 @@
+{
+  "cases": [
+    {
+      "name": "A nine-year-old on a day that fits",
+      "note": "Nine and a half hours at the place is the most the band allows, and this day is exactly that: a seven o'clock call, five hours of filming in two stretches of two and a half, a three-quarter-hour lunch and two quarter-hour breaks.",
+      "dateOfBirth": "2017-03-01",
+      "licence": {
+        "applicationSentOn": "2027-01-15",
+        "paid": true,
+        "performanceDaysInLastSixMonths": 0,
+        "missesSchool": true,
+        "childrenPerChaperone": 4
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "07:00",
+            "16:30"
+          ],
+          "performing": [
+            [
+              "07:30",
+              "10:00"
+            ],
+            [
+              "11:00",
+              "13:30"
+            ]
+          ],
+          "breaks": [
+            [
+              "10:00",
+              "10:45"
+            ],
+            [
+              "13:30",
+              "13:45"
+            ],
+            [
+              "14:30",
+              "14:45"
+            ]
+          ]
+        }
+      ],
+      "expect": {
+        "licensable": true,
+        "findings": []
+      }
+    },
+    {
+      "name": "The same day, run half an hour over",
+      "note": "A ten-hour day. Ordinary for the crew, and half an hour past the hours a nine-year-old may even be present for.",
+      "dateOfBirth": "2017-03-01",
+      "licence": {
+        "applicationSentOn": "2027-01-15",
+        "paid": true,
+        "performanceDaysInLastSixMonths": 0,
+        "missesSchool": true,
+        "childrenPerChaperone": 4
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "07:00",
+            "17:00"
+          ],
+          "performing": [
+            [
+              "07:30",
+              "10:00"
+            ],
+            [
+              "11:00",
+              "13:30"
+            ]
+          ],
+          "breaks": [
+            [
+              "10:00",
+              "10:45"
+            ],
+            [
+              "13:30",
+              "13:45"
+            ],
+            [
+              "14:30",
+              "14:45"
+            ]
+          ]
+        }
+      ],
+      "expect": {
+        "licensable": true,
+        "findings": [
+          {
+            "severity": "BREACH",
+            "date": "2027-03-01",
+            "regulation": "reg 22(1)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "A four-year-old on a morning",
+      "note": "Five hours at the place, two hours of filming in half-hour pieces, a three-quarter-hour break for a meal. The half-hour cap on one stretch is what makes an under-five a different schedule rather than a shorter one.",
+      "dateOfBirth": "2023-03-01",
+      "licence": {
+        "applicationSentOn": "2027-01-15",
+        "paid": true,
+        "performanceDaysInLastSixMonths": 0,
+        "missesSchool": false,
+        "childrenPerChaperone": 2
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "08:00",
+            "13:00"
+          ],
+          "performing": [
+            [
+              "08:30",
+              "09:00"
+            ],
+            [
+              "10:30",
+              "11:00"
+            ],
+            [
+              "11:30",
+              "12:00"
+            ],
+            [
+              "12:00",
+              "12:30"
+            ]
+          ],
+          "breaks": [
+            [
+              "09:00",
+              "09:45"
+            ],
+            [
+              "11:00",
+              "11:30"
+            ]
+          ]
+        }
+      ],
+      "expect": {
+        "licensable": true,
+        "findings": []
+      }
+    },
+    {
+      "name": "A four-year-old held for a forty-five minute take",
+      "note": "Within the day's two hours, and still a breach: thirty minutes is the longest an under-five may go without a break.",
+      "dateOfBirth": "2023-03-01",
+      "licence": {
+        "applicationSentOn": "2027-01-15",
+        "paid": true,
+        "performanceDaysInLastSixMonths": 0,
+        "missesSchool": false,
+        "childrenPerChaperone": 2
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "08:00",
+            "13:00"
+          ],
+          "performing": [
+            [
+              "08:30",
+              "09:15"
+            ],
+            [
+              "10:30",
+              "11:00"
+            ]
+          ],
+          "breaks": [
+            [
+              "09:15",
+              "10:00"
+            ],
+            [
+              "11:00",
+              "11:30"
+            ]
+          ]
+        }
+      ],
+      "expect": {
+        "licensable": true,
+        "findings": [
+          {
+            "severity": "BREACH",
+            "date": "2027-03-01",
+            "regulation": "reg 22(1)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "The application that went in a fortnight before",
+      "note": "Fourteen days' notice. The authority may refuse the licence on that ground alone, whatever the hours look like.",
+      "dateOfBirth": "2017-03-01",
+      "licence": {
+        "applicationSentOn": "2027-02-15",
+        "paid": true,
+        "performanceDaysInLastSixMonths": 0,
+        "missesSchool": true,
+        "childrenPerChaperone": 4
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "07:00",
+            "16:30"
+          ],
+          "performing": [
+            [
+              "07:30",
+              "10:00"
+            ],
+            [
+              "11:00",
+              "13:30"
+            ]
+          ],
+          "breaks": [
+            [
+              "10:00",
+              "10:45"
+            ],
+            [
+              "13:30",
+              "13:45"
+            ],
+            [
+              "14:30",
+              "14:45"
+            ]
+          ]
+        }
+      ],
+      "expect": {
+        "licensable": true,
+        "findings": [
+          {
+            "severity": "BREACH",
+            "date": null,
+            "regulation": "reg 4(2)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Nobody paid, and the child's third day in six months",
+      "note": "Section 37(3)(a) of the 1963 Act: unpaid, no school missed, and three days behind them, so the third day needs no licence. A fourth would.",
+      "dateOfBirth": "2017-03-01",
+      "licence": {
+        "applicationSentOn": null,
+        "paid": false,
+        "performanceDaysInLastSixMonths": 2,
+        "missesSchool": false,
+        "childrenPerChaperone": 4
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "07:00",
+            "16:30"
+          ],
+          "performing": [
+            [
+              "07:30",
+              "10:00"
+            ],
+            [
+              "11:00",
+              "13:30"
+            ]
+          ],
+          "breaks": [
+            [
+              "10:00",
+              "10:45"
+            ],
+            [
+              "13:30",
+              "13:45"
+            ],
+            [
+              "14:30",
+              "14:45"
+            ]
+          ]
+        }
+      ],
+      "expect": {
+        "licensable": false,
+        "findings": []
+      }
+    },
+    {
+      "name": "Nobody paid, and the day after that",
+      "note": "The same child one day further on. Four days in the six months, so the exemption is spent and a licence is needed, which nobody has applied for.",
+      "dateOfBirth": "2017-03-01",
+      "licence": {
+        "applicationSentOn": null,
+        "paid": false,
+        "performanceDaysInLastSixMonths": 3,
+        "missesSchool": false,
+        "childrenPerChaperone": 4
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "07:00",
+            "16:30"
+          ],
+          "performing": [
+            [
+              "07:30",
+              "10:00"
+            ],
+            [
+              "11:00",
+              "13:30"
+            ]
+          ],
+          "breaks": [
+            [
+              "10:00",
+              "10:45"
+            ],
+            [
+              "13:30",
+              "13:45"
+            ],
+            [
+              "14:30",
+              "14:45"
+            ]
+          ]
+        }
+      ],
+      "expect": {
+        "licensable": true,
+        "findings": [
+          {
+            "severity": "BREACH",
+            "date": null,
+            "regulation": "reg 4(2)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "A wrap at ten and a call at seven",
+      "note": "Nine hours between leaving and being called back. Twelve is the minimum.",
+      "dateOfBirth": "2017-03-01",
+      "licence": {
+        "applicationSentOn": "2027-01-15",
+        "paid": true,
+        "performanceDaysInLastSixMonths": 0,
+        "missesSchool": true,
+        "childrenPerChaperone": 4
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "13:00",
+            "22:00"
+          ],
+          "performing": [
+            [
+              "14:00",
+              "16:00"
+            ]
+          ],
+          "breaks": [
+            [
+              "16:00",
+              "16:45"
+            ],
+            [
+              "18:00",
+              "18:15"
+            ],
+            [
+              "20:00",
+              "20:15"
+            ]
+          ]
+        },
+        {
+          "date": "2027-03-02",
+          "present": [
+            "07:00",
+            "15:00"
+          ],
+          "performing": [
+            [
+              "08:00",
+              "10:00"
+            ]
+          ],
+          "breaks": [
+            [
+              "10:00",
+              "10:45"
+            ],
+            [
+              "12:00",
+              "12:15"
+            ],
+            [
+              "13:30",
+              "13:45"
+            ]
+          ]
+        }
+      ],
+      "expect": {
+        "licensable": true,
+        "findings": [
+          {
+            "severity": "BREACH",
+            "date": "2027-03-02",
+            "regulation": "reg 24"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Thirteen hours overnight",
+      "note": "Lawful, and short of the fourteen the Department for Education's advice expects. An authority may make the longer figure a condition of the licence, so it is worth seeing before the schedule is fixed.",
+      "dateOfBirth": "2017-03-01",
+      "licence": {
+        "applicationSentOn": "2027-01-15",
+        "paid": true,
+        "performanceDaysInLastSixMonths": 0,
+        "missesSchool": true,
+        "childrenPerChaperone": 4
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "11:00",
+            "19:00"
+          ],
+          "performing": [
+            [
+              "12:00",
+              "14:00"
+            ]
+          ],
+          "breaks": [
+            [
+              "14:00",
+              "14:45"
+            ],
+            [
+              "16:00",
+              "16:15"
+            ],
+            [
+              "17:30",
+              "17:45"
+            ]
+          ]
+        },
+        {
+          "date": "2027-03-02",
+          "present": [
+            "08:00",
+            "15:00"
+          ],
+          "performing": [
+            [
+              "09:00",
+              "11:00"
+            ]
+          ],
+          "breaks": [
+            [
+              "11:00",
+              "11:45"
+            ],
+            [
+              "13:00",
+              "13:15"
+            ]
+          ]
+        }
+      ],
+      "expect": {
+        "licensable": true,
+        "findings": [
+          {
+            "severity": "ADVISORY",
+            "date": "2027-03-02",
+            "regulation": "reg 24 (DfE advice)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Seven days running",
+      "note": "Six is the most the child may work in a row, so the seventh day is the breach rather than any one day's hours.",
+      "dateOfBirth": "2017-03-01",
+      "licence": {
+        "applicationSentOn": "2027-01-15",
+        "paid": true,
+        "performanceDaysInLastSixMonths": 0,
+        "missesSchool": true,
+        "childrenPerChaperone": 4
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "09:00",
+            "13:00"
+          ],
+          "performing": [
+            [
+              "10:00",
+              "11:00"
+            ]
+          ],
+          "breaks": []
+        },
+        {
+          "date": "2027-03-02",
+          "present": [
+            "09:00",
+            "13:00"
+          ],
+          "performing": [
+            [
+              "10:00",
+              "11:00"
+            ]
+          ],
+          "breaks": []
+        },
+        {
+          "date": "2027-03-03",
+          "present": [
+            "09:00",
+            "13:00"
+          ],
+          "performing": [
+            [
+              "10:00",
+              "11:00"
+            ]
+          ],
+          "breaks": []
+        },
+        {
+          "date": "2027-03-04",
+          "present": [
+            "09:00",
+            "13:00"
+          ],
+          "performing": [
+            [
+              "10:00",
+              "11:00"
+            ]
+          ],
+          "breaks": []
+        },
+        {
+          "date": "2027-03-05",
+          "present": [
+            "09:00",
+            "13:00"
+          ],
+          "performing": [
+            [
+              "10:00",
+              "11:00"
+            ]
+          ],
+          "breaks": []
+        },
+        {
+          "date": "2027-03-06",
+          "present": [
+            "09:00",
+            "13:00"
+          ],
+          "performing": [
+            [
+              "10:00",
+              "11:00"
+            ]
+          ],
+          "breaks": []
+        },
+        {
+          "date": "2027-03-07",
+          "present": [
+            "09:00",
+            "13:00"
+          ],
+          "performing": [
+            [
+              "10:00",
+              "11:00"
+            ]
+          ],
+          "breaks": []
+        }
+      ],
+      "expect": {
+        "licensable": true,
+        "findings": [
+          {
+            "severity": "BREACH",
+            "date": "2027-03-01",
+            "regulation": "reg 26"
+          }
+        ]
+      }
+    },
+    {
+      "name": "A school day with ninety minutes of tutoring",
+      "note": "Three hours is due on a day the child would have been at school. Ninety minutes is half of it, and the week it sits in does not make the aggregate up either.",
+      "dateOfBirth": "2017-03-01",
+      "licence": {
+        "applicationSentOn": "2027-01-15",
+        "paid": true,
+        "performanceDaysInLastSixMonths": 0,
+        "missesSchool": true,
+        "childrenPerChaperone": 4
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "08:00",
+            "16:00"
+          ],
+          "performing": [
+            [
+              "09:00",
+              "11:00"
+            ]
+          ],
+          "breaks": [
+            [
+              "11:00",
+              "11:45"
+            ],
+            [
+              "13:00",
+              "13:15"
+            ],
+            [
+              "14:30",
+              "14:45"
+            ]
+          ],
+          "schoolDay": true,
+          "tuitionPeriodsMinutes": [
+            90
+          ]
+        }
+      ],
+      "expect": {
+        "licensable": true,
+        "findings": [
+          {
+            "severity": "BREACH",
+            "date": "2027-03-01",
+            "regulation": "reg 13(3)(e)"
+          },
+          {
+            "severity": "ADVISORY",
+            "date": "2027-03-01",
+            "regulation": "reg 13(4)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Tutoring given in twenty-minute pieces",
+      "note": "Two hours on paper and nothing at all in law: reg 13(5) disregards any period under half an hour, so six twenty-minute pieces count for none of the three hours due.",
+      "dateOfBirth": "2017-03-01",
+      "licence": {
+        "applicationSentOn": "2027-01-15",
+        "paid": true,
+        "performanceDaysInLastSixMonths": 0,
+        "missesSchool": true,
+        "childrenPerChaperone": 4
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "08:00",
+            "16:00"
+          ],
+          "performing": [
+            [
+              "09:00",
+              "11:00"
+            ]
+          ],
+          "breaks": [
+            [
+              "11:00",
+              "11:45"
+            ],
+            [
+              "13:00",
+              "13:15"
+            ],
+            [
+              "14:30",
+              "14:45"
+            ]
+          ],
+          "schoolDay": true,
+          "tuitionPeriodsMinutes": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            20
+          ]
+        }
+      ],
+      "expect": {
+        "licensable": true,
+        "findings": [
+          {
+            "severity": "BREACH",
+            "date": "2027-03-01",
+            "regulation": "reg 13(3)(e)"
+          },
+          {
+            "severity": "ADVISORY",
+            "date": "2027-03-01",
+            "regulation": "reg 13(5)"
+          },
+          {
+            "severity": "ADVISORY",
+            "date": "2027-03-01",
+            "regulation": "reg 13(5)"
+          },
+          {
+            "severity": "ADVISORY",
+            "date": "2027-03-01",
+            "regulation": "reg 13(5)"
+          },
+          {
+            "severity": "ADVISORY",
+            "date": "2027-03-01",
+            "regulation": "reg 13(5)"
+          },
+          {
+            "severity": "ADVISORY",
+            "date": "2027-03-01",
+            "regulation": "reg 13(5)"
+          },
+          {
+            "severity": "ADVISORY",
+            "date": "2027-03-01",
+            "regulation": "reg 13(5)"
+          },
+          {
+            "severity": "ADVISORY",
+            "date": "2027-03-01",
+            "regulation": "reg 13(4)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "A matinee and an evening show an hour apart",
+      "note": "Two performances rather than two takes, so an hour and a half is due between them. On a film unit the gaps between setups are not this rule, which is why the day has to say which it is.",
+      "dateOfBirth": "2017-03-01",
+      "licence": {
+        "applicationSentOn": "2027-01-15",
+        "paid": true,
+        "performanceDaysInLastSixMonths": 0,
+        "missesSchool": true,
+        "childrenPerChaperone": 4
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "13:00",
+            "21:00"
+          ],
+          "performing": [
+            [
+              "14:00",
+              "16:00"
+            ],
+            [
+              "17:00",
+              "19:00"
+            ]
+          ],
+          "breaks": [
+            [
+              "16:00",
+              "16:45"
+            ],
+            [
+              "19:00",
+              "19:15"
+            ],
+            [
+              "20:00",
+              "20:15"
+            ]
+          ],
+          "separatePerformances": true,
+          "sameVenueBetweenPerformances": true
+        }
+      ],
+      "expect": {
+        "licensable": true,
+        "findings": [
+          {
+            "severity": "BREACH",
+            "date": "2027-03-01",
+            "regulation": "reg 23(4)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Thirteen children to one chaperone",
+      "note": "Twelve is the most one chaperone may take charge of at a time.",
+      "dateOfBirth": "2017-03-01",
+      "licence": {
+        "applicationSentOn": "2027-01-15",
+        "paid": true,
+        "performanceDaysInLastSixMonths": 0,
+        "missesSchool": true,
+        "childrenPerChaperone": 13
+      },
+      "days": [
+        {
+          "date": "2027-03-01",
+          "present": [
+            "07:00",
+            "16:30"
+          ],
+          "performing": [
+            [
+              "07:30",
+              "10:00"
+            ],
+            [
+              "11:00",
+              "13:30"
+            ]
+          ],
+          "breaks": [
+            [
+              "10:00",
+              "10:45"
+            ],
+            [
+              "13:30",
+              "13:45"
+            ],
+            [
+              "14:30",
+              "14:45"
+            ]
+          ]
+        }
+      ],
+      "expect": {
+        "licensable": true,
+        "findings": [
+          {
+            "severity": "BREACH",
+            "date": "2027-03-01",
+            "regulation": "reg 15(3)(a)"
+          }
+        ]
+      }
+    },
+    {
+      "name": "A sixteenth birthday already past the leaving date",
+      "note": "The child left school on the last Friday in June and the regulations stopped applying to them. A ten-hour day is the crew's problem now, not a licensing one.",
+      "dateOfBirth": "2011-03-01",
+      "licence": {
+        "applicationSentOn": null,
+        "paid": true,
+        "performanceDaysInLastSixMonths": 0,
+        "missesSchool": true,
+        "childrenPerChaperone": 20
+      },
+      "days": [
+        {
+          "date": "2027-09-01",
+          "present": [
+            "06:00",
+            "18:00"
+          ],
+          "performing": [
+            [
+              "07:00",
+              "13:00"
+            ]
+          ],
+          "breaks": []
+        }
+      ],
+      "expect": {
+        "licensable": false,
+        "findings": []
+      }
+    }
+  ]
+}
