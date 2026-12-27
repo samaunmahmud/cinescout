@@ -60,6 +60,24 @@ jobs:
       - run: npm test
       - run: npm run build # type-checks as well
 
+  child-hours:
+    name: Child hours against a second reading of the regulations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      # No dependencies either side: ChildHours has none, which is why plain javac can build it
+      # here, and the reference is standard library only.
+      - name: Check both engines against each other and against the worked examples
+        run: python3 tools/child_hours_reference.py
+
   images:
     name: Docker images
     runs-on: ubuntu-latest

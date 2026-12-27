@@ -436,11 +436,14 @@ cinescout/
 │       └── test/                    fake server and fixtures
 ├── deploy/render/                   single-container image
 ├── docs/                            architecture notes, screenshots
+├── tools/                           reference implementations CI checks the engines against
 ├── docker-compose.yml               PostgreSQL + API + nginx (+ Caddy)
 └── .github/workflows/               CI and daily jobs
 ```
 
 More on the schema and the entity relationships in [docs/architecture.md](docs/architecture.md).
+How the child performance hours are worked out, and how they are checked, in
+[docs/child-hours.md](docs/child-hours.md).
 
 ## Design decisions
 
