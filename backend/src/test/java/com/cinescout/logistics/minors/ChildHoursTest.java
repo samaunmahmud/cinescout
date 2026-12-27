@@ -5,7 +5,6 @@ import com.cinescout.logistics.minors.ChildHours.Day;
 import com.cinescout.logistics.minors.ChildHours.Finding;
 import com.cinescout.logistics.minors.ChildHours.Licence;
 import com.cinescout.logistics.minors.ChildHours.Report;
-import com.cinescout.logistics.minors.ChildHours.Severity;
 import com.cinescout.logistics.minors.ChildHours.Stretch;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -53,6 +52,11 @@ class ChildHoursTest {
 
     private static LocalDate agedOn(int years) {
         return SHOOT.minusYears(years);
+    }
+
+    /** Which regulations a report named, for the tests that care about that and not the wording. */
+    private static List<String> regulations(Report report) {
+        return report.findings().stream().map(Finding::regulation).toList();
     }
 
     // ------------------------------------------------------------- the bands
