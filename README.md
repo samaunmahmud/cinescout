@@ -85,7 +85,7 @@ These are counted from the repository or measured in live runs. Nothing is estim
 
 | | |
 |---|---|
-| **840** | backend tests (JUnit 5, Mockito, WireMock, Testcontainers); 2 live smoke tests are skipped by default |
+| **862** | backend tests (JUnit 5, Mockito, WireMock, Testcontainers); 2 live smoke tests are skipped by default |
 | **323** | web app tests (Vitest, Testing Library) |
 | **135** | HTTP endpoints across 38 controllers |
 | **31** | Flyway migrations; Hibernate only validates the schema |
